@@ -1,13 +1,14 @@
-openapi: 3.0.3
+openapi: 3.2.0
 
 info:
   title: OpenPix JSR Pix Decoding API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Stateless Pix/BR Code decoding boundary. It accepts a raw Pix payload and
     returns a normalized, interpreted payment instruction, or a Problem Details
     body when the payload fails strict validation. Decoding never creates or
     persists a payment, and never logs the payload or decoded key material.
+    The behavior is specified in decoding-service/docs/specs/pix-payload-decoding.md.
   license:
     name: GNU General Public License v3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
@@ -19,6 +20,8 @@ servers:
 tags:
   - name: Pix payload decoding
     description: Strict validation and interpretation of raw Pix BR Code payloads.
+  - name: Operational
+    description: Liveness and readiness probes. They expose no internals.
 
 paths:
   /decode/v1/pix-payloads:
@@ -56,6 +59,48 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+
+  /health:
+    get:
+      tags: [Operational]
+      summary: Liveness probe
+      description: Answers 200 while the process can answer requests. Exposes no internals.
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: The service process is alive.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
+
+  /ready:
+    get:
+      tags: [Operational]
+      summary: Readiness probe
+      description: Answers 200 when the service can serve traffic and 503 when it cannot. Exposes no internals.
+      operationId: readinessCheck
+      security: []
+      responses:
+        '200':
+          description: The service is ready to serve traffic.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessStatus'
+              example:
+                status: ready
+        '503':
+          $ref: '#/components/responses/NotReady'
 
 components:
   parameters:
@@ -111,6 +156,22 @@ components:
             detail: The payload CRC does not match the computed CRC16.
             code: DECODING_CRC_MISMATCH
             correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
+    NotReady:
+      description: The service cannot serve traffic yet. Exposes no internals.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://openpix.dev/problems/decoding-not-ready
+            title: Service not ready
+            status: 503
+            detail: The service cannot serve traffic yet.
+            code: DECODING_NOT_READY
+            correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
 
   schemas:
     DecodePayloadRequest:
@@ -132,20 +193,19 @@ components:
       description: Normalized, interpreted payment instruction derived from the payload.
       properties:
         key:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: |
-            Recipient Pix key carried by the payload. Present for key-based
+            Pix Key of the Payee carried by the payload. Present for key-based
             instructions (static always; dynamic when carried); null when the
             dynamic instruction is location-based.
         key_type:
-          $ref: '#/components/schemas/KeyType'
-          nullable: true
+          anyOf:
+            - $ref: '#/components/schemas/KeyType'
+            - type: 'null'
           description: |
             Detected Pix key format. Null when the instruction is location-based.
         location:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: |
             Dynamic QR location (tag 26.25). Present only for dynamic,
             location-based instructions; the raw value is echoed without
@@ -153,29 +213,28 @@ components:
         mode:
           $ref: '#/components/schemas/Mode'
         amount:
-          type: string
-          nullable: true
+          type: [string, 'null']
           pattern: '^\d{1,10}\.\d{2}$'
-          description: Optional payment amount with exactly two decimal places.
+          description: |
+            Optional payment amount with 1 to 10 integer digits and exactly two
+            decimal places, from 0.00. Decoding applies no transaction bounds;
+            they are Payment rules.
         txid:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: Optional transaction identifier; echoed for static codes when present.
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: Optional reference label or description carried by the payload.
         merchant_name:
           type: string
         merchant_city:
           type: string
         mcc:
-          type: string
-          nullable: true
-          description: Optional merchant category code; absent when not carried.
+          type: [string, 'null']
+          description: Optional merchant category code; null when not carried.
         crc_valid:
           type: boolean
-          enum: [true]
+          const: true
           description: Always true; a valid CRC is required for a 200 response.
 
     KeyType:
@@ -199,27 +258,80 @@ components:
         - DECODING_UNSUPPORTED_CURRENCY
         - DECODING_INVALID_KEY
         - DECODING_INVALID_PAYLOAD
+        - DECODING_NOT_READY
         - CONTEXT_INVALID_REQUEST
-      description: Stable machine code identifying the validation failure class.
+      description: Stable machine code identifying the failure class.
 
     ProblemDetails:
       type: object
       additionalProperties: true
       required: [type, title, status, detail, code, correlationId]
-      description: RFC 9457 Problem Details with stable machine code and correlation.
+      description: >
+        RFC 9457 Problem Details with a stable machine code and the effective
+        Correlation ID (platform ADR 0002).
       properties:
         type:
           type: string
           format: uri
+          description: URI that identifies the problem type.
         title:
           type: string
+          description: Short summary of the problem type.
         status:
           type: integer
           minimum: 400
           maximum: 599
+          description: HTTP status code of this response.
         detail:
           type: string
+          description: Explanation of this occurrence. It contains no sensitive data.
+        instance:
+          type: string
+          format: uri-reference
+          description: URI reference that identifies this occurrence.
         code:
           $ref: '#/components/schemas/DecodeErrorCode'
+          description: Stable machine code that identifies the failure class.
         correlationId:
           type: string
+          minLength: 1
+          maxLength: 128
+          description: Effective Correlation ID of this request.
+        errors:
+          type: array
+          description: Field-level errors, when the service reports them.
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      description: >
+        One field-level error. `field` is a header or parameter name, or a
+        JSON Pointer (RFC 6901) into the request body.
+      properties:
+        field:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ReadinessStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready]

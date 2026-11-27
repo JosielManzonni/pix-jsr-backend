@@ -1,44 +1,87 @@
-# AGENTS.md — docs/
+---
+id: guide-docs-agent-guidance
+title: "Documentation Agent Guidance"
+type: Guide
+status: active
+valid_from: 2026-11-27
+scope:
+  system: pix-jsr-backend
+  env: dev
+relations: []
+tags:
+  - guide
+  - vault
+  - agents
+---
+# Documentation Agent Guidance
 
-Guidance for editing documentation in this repository.
+## Purpose
 
-## Source of truth
+This guide tells agents and contributors how to edit the documentation vaults of
+this repository.
 
-- `architecture/` is the authoritative reference. Any architectural change
-  must be reflected here, not only in code.
-- `architecture/generated/knowledge-graph.jsonld` is a deterministic derived
-  projection of the Markdown. Never edit it by hand.
+## Vault topology
 
-## OpenSpec layer awareness
+There is one Akashic OKF v0.2 vault per bounded context:
 
-- `docs/` and `openspec/` are two separate layers of the same repository:
-  `docs/` records architecture (context, decisions, rationale); `openspec/`
-  records behavioral requirements (specs, Given/When/Then, SHALL/MUST).
-- They are mutually aware: the canonical spec of a capability lives in
-  `openspec/specs/`; `docs/architecture` notes (RFCs/ADRs/contexts) must
-  reflect archived specs — when a change is archived and made canonical,
-  reconcile docs with it.
-- When editing `docs/`: check the related `openspec/specs/<capability>/spec.md`
-  for behavioral constraints; do not state facts in docs that contradict a
-  canonical spec, and reference the spec rather than duplicating it.
-- When an openspec change archives a new canonical spec: update the relevant
-  RFC/ADR, resolve knowledge-graph links, update service ownership (root
-  `AGENTS.md`), and keep the OpenAPI contract in sync. Drift between layers is
-  a defect.
-- `openspec/AGENTS.md` defines the spec layer side of this relationship.
+| Vault | Owner | Content |
+|---|---|---|
+| `docs/` | platform | Cross-service decisions, context nodes, concepts, guides, archive, platform specs |
+| `sdui-service/docs/` | sdui | SDUI ADRs and specs |
+| `decoding-service/docs/` | decoding | Decoding ADRs and specs |
+| `payment-service/docs/` | payment | Payment ADRs and specs |
 
-## Frontmatter and wikilinks
+Each vault has `adr/` and `specs/`. The platform vault also has `contexts/`,
+`concepts/`, `guides/`, `archive/`, and `tickets/`.
 
-- Every note in `architecture/` has frontmatter with a global `id`, `type`,
-  `status`, and `relations`. Preserve this shape.
-- Update the document that made a decision, its in/out links, and the related
-  OpenAPI contract when applicable.
-- Superseded decisions are marked `superseded` in frontmatter, not deleted.
+Put a decision in the vault of the context that owns it. Put a decision in the
+platform vault only when it applies to more than one service.
 
-## Generated artifact caution
+The root `CONTEXT-MAP.md` and the `<service>/CONTEXT.md` glossaries are outside
+the vaults. Use their terms in every vault node.
 
-- The JSON-LD graph is derived. Changing it by hand is invalid; rebuild from
-  Markdown instead.
-- The documented rebuild commands in `architecture/README.md`
-  (`python3 scripts/build_knowledge_graph.py` and `--check`) cannot run here:
-  `scripts/` does not exist. Do not claim the graph was rebuilt.
+## Node rules
+
+- Every Markdown file inside a vault is an OKF node with frontmatter: `id`,
+  `title`, `type`, `status`, `valid_from`, `scope`, `relations`, and `tags`.
+- Use only the OKF v0.2 relation types and status values. The mapping from the
+  legacy names is in the vocabulary concept node
+  ([[concept-vault-vocabulary]]).
+- Name ADRs `adr/NNNN-<slug>.md` and specs `specs/<topic>.md`.
+- Mark a replaced decision `superseded`. Do not delete it. Its successor
+  carries a `supersedes` edge.
+- Write all vault content in English.
+- Describe patterns, not framework mechanisms, so that the content applies to
+  any implementation language.
+
+## Cross-vault rule
+
+A frontmatter relation target must resolve inside the same vault (lint rule
+`L004`). Never write a frontmatter relation to a node in a different vault. Use
+a prose wikilink or a context-map entry instead. Edges between contexts live on
+the platform context nodes.
+
+## Lint gate
+
+Before every commit that changes a vault, run the lint on that vault:
+
+```bash
+akashic lint --vault docs --strict
+akashic lint --vault sdui-service/docs --strict
+akashic lint --vault decoding-service/docs --strict
+akashic lint --vault payment-service/docs --strict
+```
+
+The lint scans every `.md` file under the vault root. A Markdown file without
+OKF frontmatter fails the lint. Keep non-node Markdown outside the vaults.
+
+## External canon
+
+The BACEN Pix/DICT documents are in `reference/bacen/`, outside the vault.
+Never edit them. The guide node [[ref-bacen-pix-dict]] indexes them.
+
+## Contracts
+
+Each service owns its OpenAPI contract at `<service>/contracts/openapi.yaml`.
+When a decision changes a contract, update the decision node, its relations, and
+the contract in the same change.

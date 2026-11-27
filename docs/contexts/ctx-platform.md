@@ -28,6 +28,12 @@ The other contexts depend on this context. Their context nodes state that edge.
 
 - [[adr-platform-001]]: each service keeps its own OpenAPI contract.
 - [[rfc-platform-001]]: the contract-first boundary rules.
+- [[adr-0002-unified-problem-details]]: one Problem Details shape for all
+  services.
+- [[adr-0003-shared-operational-surface]]: one operational surface in every
+  service.
+- [[spec-operational-surface]]: the probe, correlation, trace context, and
+  redaction rules.
 - [[adr-0004-retire-openspec-vault-topology]]: one OKF vault per bounded
   context.
 

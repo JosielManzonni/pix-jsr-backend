@@ -92,11 +92,15 @@ of another service at runtime.
 Every HTTP error response SHALL be a Problem Details document. It SHALL carry a
 stable machine `code` and the effective `correlationId`.
 
+The shared shape is in [[adr-0002-unified-problem-details]].
+
 ### Requirement: Correlation and trace context
 
 Each service SHALL accept a client-supplied Correlation ID or generate one, and
 SHALL echo it on every response. Each service SHALL propagate W3C Trace Context
 across service boundaries.
+
+The detailed rules are in [[spec-operational-surface]].
 
 #### Scenario: Correlation ID is echoed
 

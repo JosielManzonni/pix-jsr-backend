@@ -2,7 +2,7 @@
 id: ticket-03-platform-conventions
 title: "03 — Platform conventions: unified Problem Details and operational surface"
 type: Architecture
-status: active
+status: resolved
 valid_from: 2026-11-27
 artifact: ticket
 lane_type: docs
@@ -29,15 +29,24 @@ tags:
 
 **Stage 1 test:** `akashic lint --vault docs --strict && ! uv run scripts/check_contracts.py decoding-service`
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Platform ADR 0002 records the unified shape and the explicit decision to keep each service's `400`/`422` mapping and `code` values, with the rejected alternative (one uniform status rule).
-- [ ] Platform ADR 0003 records the shared operational surface and that no standalone observability service is created.
-- [ ] The operational-surface spec has SHALL statements with Given/When/Then scenarios for `/health`, `/ready`, correlation echo or generation, trace context, and redaction (no Pix Payload, Pix Key, account data, Idempotency Key, or internal ID in logs, metrics, or traces).
-- [ ] Readiness is defined per context: SDUI when both documents load and validate; Decoding when startup completes; Payment when the database answers and the consumer runs.
-- [ ] The observability context node has `relates_to` or `depends_on` edges to ADR 0003 and the operational-surface spec.
-- [ ] The contract checker declares its dependencies inline (PEP 723) and needs no checked-in environment.
-- [ ] Given a service name, the checker fails unless the contract declares `openapi: 3.2.0`, parses, resolves every `$ref`, contains no `nullable` keyword, declares `/health` and `/ready` with `security: []`, uses the unified `ProblemDetails` shape, and has every inline example valid against its schema.
-- [ ] With `--fixtures` for `sdui-service`, the checker validates the configuration and screen resources against their schemas and fails when a Screen `featureId` does not resolve to a Feature.
-- [ ] With `--all`, the checker runs for all three services.
-- [ ] The Stage 1 test exits 0: the vault passes lint, and the checker rejects the not-yet-migrated decoding contract.
+- [x] Platform ADR 0002 records the unified shape and the explicit decision to keep each service's `400`/`422` mapping and `code` values, with the rejected alternative (one uniform status rule).
+- [x] Platform ADR 0003 records the shared operational surface and that no standalone observability service is created.
+- [x] The operational-surface spec has SHALL statements with Given/When/Then scenarios for `/health`, `/ready`, correlation echo or generation, trace context, and redaction (no Pix Payload, Pix Key, account data, Idempotency Key, or internal ID in logs, metrics, or traces).
+- [x] Readiness is defined per context: SDUI when both documents load and validate; Decoding when startup completes; Payment when the database answers and the consumer runs.
+- [x] The observability context node has `relates_to` or `depends_on` edges to ADR 0003 and the operational-surface spec.
+- [x] The contract checker declares its dependencies inline (PEP 723) and needs no checked-in environment.
+- [x] Given a service name, the checker fails unless the contract declares `openapi: 3.2.0`, parses, resolves every `$ref`, contains no `nullable` keyword, declares `/health` and `/ready` with `security: []`, uses the unified `ProblemDetails` shape, and has every inline example valid against its schema.
+- [x] With `--fixtures` for `sdui-service`, the checker validates the configuration and screen resources against their schemas and fails when a Screen `featureId` does not resolve to a Feature.
+- [x] With `--all`, the checker runs for all three services.
+- [x] The Stage 1 test exits 0: the vault passes lint, and the checker rejects the not-yet-migrated decoding contract.
+
+## Verification Evidence
+
+- **Command**: `akashic lint --vault docs --strict && ! uv run scripts/check_contracts.py decoding-service`
+- **Lint output**: `Lint result: valid = true, issues = 0`.
+- **Checker output**: decoding-service rejected with 12 failures (`openapi-version` 3.0.3, 7 × `nullable`, missing `/health` and `/ready`, `ProblemDetails` missing `errors` and `instance`), exit 1.
+- **Checker self-test**: a throwaway valid 3.2.0 contract (with `query`, `additionalOperations`, `allOf` Problem Details extension) passes; 14 deliberate breaks (nullable, missing `/ready`, bad examples, dangling `$ref`, wrong version, unconstrained `code`, and others) each exit 1.
+- **Caveat**: `akashic lint` v0.1.0 exits 0 even when `valid = false`. Later gates also require `valid = true` in the lint output.
+- **Verification Gate**: `VERDICT: PASSED`.

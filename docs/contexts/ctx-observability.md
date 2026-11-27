@@ -12,6 +12,10 @@ relations:
     target: ctx-platform
   - type: depends_on
     target: adr-platform-001
+  - type: depends_on
+    target: adr-0003-shared-operational-surface
+  - type: depends_on
+    target: spec-operational-surface
   - type: relates_to
     target: ctx-sdui
   - type: relates_to
@@ -39,6 +43,15 @@ Idempotency Keys.
 ## Status
 
 This context is a documented boundary only. No observability service exists.
+Each service implements the rules of this context itself.
+
+## Decisions and specs
+
+- [[adr-0003-shared-operational-surface]]: every service exposes the same
+  operational surface, and no observability service is created.
+- [[spec-operational-surface]]: the liveness and readiness probes, the
+  metrics port, the Correlation ID, the W3C Trace Context, and the redaction
+  rules.
 
 ## Related contexts
 

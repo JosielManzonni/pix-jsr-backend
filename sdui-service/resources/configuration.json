@@ -22,6 +22,24 @@
         "subtitle": "Aproxime o celular para pagar",
         "icon": "pix_nfc",
         "style": "card"
+      },
+      "requiredCapabilities": [
+        "PIX_NFC"
+      ]
+    },
+    {
+      "id": "tap2transfer",
+      "visible": true,
+      "enabled": false,
+      "disabledMessage": "Disponível em breve",
+      "requiredCapabilities": [
+        "TAP2TRANSFER"
+      ],
+      "presentation": {
+        "title": "Tap to Transfer",
+        "subtitle": "Aproxime os celulares para transferir",
+        "icon": "tap2transfer",
+        "style": "card"
       }
     }
   ]

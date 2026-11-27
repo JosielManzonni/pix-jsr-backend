@@ -1,0 +1,9 @@
+{
+  "platforms": {
+    "android": {
+      "minimumSupportedBuild": 10000,
+      "minimumSupportedVersion": "1.3.0",
+      "storeUrl": "https://play.google.com/store/apps/details?id=com.openpix.jsr"
+    }
+  }
+}

@@ -1,12 +1,13 @@
-openapi: 3.0.3
+openapi: 3.2.0
 
 info:
   title: OpenPix JSR Mobile SDUI API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     Mobile read contract for evaluated feature configuration and native SDUI
     screen composition. It includes the version, regional, capability,
-    correlation, and caching context defined by the backend handoff.
+    correlation, and caching context. The behavior is defined by the SDUI
+    mobile contract spec (`sdui-service/docs/specs/sdui-mobile-contract.md`).
 
     This service owns presentation metadata and contract compatibility only. It
     does not process payments, authorize business operations, or expose
@@ -24,6 +25,8 @@ tags:
     description: Evaluated feature availability for the current mobile context.
   - name: Mobile screens
     description: Versioned native screen documents composed by the backend.
+  - name: Operational
+    description: Liveness and readiness probes. They expose no internals.
 
 paths:
   /mobile/v1/configuration:
@@ -83,8 +86,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/ConfigurationNotFound'
-        '406':
-          $ref: '#/components/responses/UnsupportedContext'
         '426':
           $ref: '#/components/responses/UpgradeRequired'
         '500':
@@ -156,6 +157,48 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /health:
+    get:
+      tags: [Operational]
+      summary: Liveness probe
+      description: Answers 200 while the process can answer requests. Exposes no internals.
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: The service process is alive.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
+
+  /ready:
+    get:
+      tags: [Operational]
+      summary: Readiness probe
+      description: Answers 200 when the service can serve traffic and 503 when it cannot. Exposes no internals.
+      operationId: readinessCheck
+      security: []
+      responses:
+        '200':
+          description: The service is ready to serve traffic.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessStatus'
+              example:
+                status: ready
+        '503':
+          $ref: '#/components/responses/NotReady'
+
 components:
   parameters:
     ScreenId:
@@ -225,7 +268,11 @@ components:
       name: Accept-Language
       in: header
       required: true
-      description: Standard language preference used for locale negotiation.
+      description: |
+        Standard language preference. The service negotiates it against the
+        supported locales, falls back to pt-BR when no range matches, and
+        returns the selected locale in Content-Language. A language mismatch
+        never fails the request.
       schema:
         type: string
         minLength: 2
@@ -255,8 +302,11 @@ components:
       in: header
       required: false
       description: |
-        Comma-separated stable product capabilities. They filter unsupported
-        content but are never trusted for authorization.
+        Comma-separated stable product Capabilities. When the header is
+        absent, the declared set is empty. A Feature is left out when the
+        client does not declare every Capability in its requiredCapabilities,
+        and a feature Component is left out with its Feature. Capabilities are
+        never trusted for authorization.
       schema:
         type: string
         maxLength: 512
@@ -286,8 +336,10 @@ components:
       in: header
       required: false
       description: |
-        End-to-end identifier. A valid client value is propagated; otherwise
-        the server generates and returns a new one.
+        End-to-end identifier. A client value of 1 to 128 characters is
+        propagated. When the header is absent, the server generates a new
+        value. An empty or longer value is rejected with 400, and the answer
+        carries a generated value.
       schema:
         type: string
         minLength: 1
@@ -305,7 +357,9 @@ components:
       name: traceparent
       in: header
       required: false
-      description: W3C Trace Context propagated across Python and Java services.
+      description: |
+        W3C Trace Context of the request, propagated on outgoing calls. A value
+        that does not match the pattern is rejected with 400.
       schema:
         type: string
         pattern: '^[\da-f]{2}-[\da-f]{32}-[\da-f]{16}-[\da-f]{2}$'
@@ -321,7 +375,9 @@ components:
       name: If-None-Match
       in: header
       required: false
-      description: Entity tag from a previous representation.
+      description: |
+        Entity tag of a previous representation, or a comma-separated list of
+        entity tags, or `*`. When present, If-Modified-Since is ignored.
       schema:
         type: string
         maxLength: 128
@@ -330,7 +386,9 @@ components:
       name: If-Modified-Since
       in: header
       required: false
-      description: HTTP date used when no stronger entity-tag validator is available.
+      description: |
+        HTTP date. The service uses it only when If-None-Match is absent. A
+        value that is not a valid HTTP date is ignored.
       schema:
         type: string
         format: http-date
@@ -367,13 +425,18 @@ components:
         type: string
         example: pt-BR
     ETag:
-      description: Validator for this evaluated representation.
+      description: |
+        Strong validator of this evaluated representation, computed after
+        Capability filtering and language negotiation.
       required: true
       schema:
         type: string
         example: '"screen-pix_home-v17"'
     LastModified:
-      description: Publication date of the selected immutable revision.
+      description: |
+        Server-side publication time of the selected document. For a Screen,
+        the later of the Screen and the Mobile Configuration publication time.
+      required: true
       schema:
         type: string
         format: http-date
@@ -400,19 +463,34 @@ components:
           $ref: '#/components/headers/CorrelationId'
         ETag:
           $ref: '#/components/headers/ETag'
+        Last-Modified:
+          $ref: '#/components/headers/LastModified'
+        Content-Language:
+          $ref: '#/components/headers/ContentLanguage'
         Cache-Control:
           $ref: '#/components/headers/PrivateCache'
         Vary:
           $ref: '#/components/headers/RepresentationVary'
     BadRequest:
-      description: A required context header is missing or has an invalid format.
+      description: A required context header is missing, or a header or path parameter has an invalid format.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://openpix.dev/problems/context-invalid-request
+            title: Invalid request context
+            status: 400
+            detail: 'Invalid or missing request value: X-App-Build.'
+            instance: /mobile/v1/configuration
+            code: CONTEXT_INVALID_REQUEST
+            correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
+            errors:
+              - field: X-App-Build
+                message: The header is required.
     ConfigurationNotFound:
       description: No published mobile configuration is available.
       headers:
@@ -421,7 +499,7 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetails'
     ScreenNotFound:
       description: The requested published screen does not exist.
       headers:
@@ -430,9 +508,9 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetails'
           example:
-            type: https://openpix.dev/problems/screen-not-found
+            type: https://openpix.dev/problems/sdui-screen-not-found
             title: Screen not found
             status: 404
             detail: The requested screen does not exist.
@@ -440,14 +518,14 @@ components:
             code: SDUI_SCREEN_NOT_FOUND
             correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
     UnsupportedContext:
-      description: Platform, country, currency, contract, or component versions are unsupported.
+      description: The client cannot safely interpret the SDUI contract version or a component of the screen.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetails'
     UpgradeRequired:
       description: The app build is below the minimum supported build.
       headers:
@@ -458,23 +536,41 @@ components:
           schema:
             $ref: '#/components/schemas/AppUpdateProblem'
           example:
-            type: https://openpix.dev/problems/app-version-unsupported
+            type: https://openpix.dev/problems/app-update-required
             title: Application update required
             status: 426
             detail: This application build is no longer supported.
+            instance: /mobile/v1/configuration
             code: APP_UPDATE_REQUIRED
             correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
             minimumSupportedBuild: 10000
             minimumSupportedVersion: 1.3.0
+            storeUrl: https://play.google.com/store/apps/details?id=com.openpix.jsr
     InternalServerError:
-      description: An unexpected error occurred while resolving published content.
+      description: A published document is invalid, server-side data is invalid, or an unexpected error occurred.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/Problem'
+            $ref: '#/components/schemas/ProblemDetails'
+    NotReady:
+      description: The service cannot serve traffic yet. Exposes no internals.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://openpix.dev/problems/sdui-not-ready
+            title: Service not ready
+            status: 503
+            detail: The service cannot serve traffic yet.
+            code: SDUI_NOT_READY
+            correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
 
   schemas:
     AppConfiguration:
@@ -535,10 +631,21 @@ components:
           type: boolean
           description: Whether the rendered feature accepts interaction.
         disabledMessage:
-          type: string
+          type: [string, 'null']
           maxLength: 200
-          nullable: true
           description: Safe localized explanation used only when the feature is disabled.
+        requiredCapabilities:
+          type: array
+          minItems: 1
+          maxItems: 32
+          uniqueItems: true
+          description: |
+            Capabilities that the client must declare in X-App-Capabilities to
+            receive this feature. When the client does not declare every
+            listed Capability, the service leaves the feature out. When absent,
+            the feature needs no Capability.
+          items:
+            $ref: '#/components/schemas/CapabilityName'
         presentation:
           $ref: '#/components/schemas/FeaturePresentation'
 
@@ -552,9 +659,8 @@ components:
           minLength: 1
           maxLength: 100
         subtitle:
-          type: string
+          type: [string, 'null']
           maxLength: 200
-          nullable: true
         icon:
           allOf:
             - $ref: '#/components/schemas/ResourceId'
@@ -580,9 +686,8 @@ components:
         id:
           $ref: '#/components/schemas/ResourceId'
         title:
-          type: string
+          type: [string, 'null']
           maxLength: 100
-          nullable: true
         components:
           type: array
           maxItems: 200
@@ -701,57 +806,105 @@ components:
       pattern: '^[a-z][a-z0-9_]{1,63}$'
       description: Stable public identifier.
 
-    Problem:
+    CapabilityName:
+      type: string
+      pattern: '^[A-Z][A-Z0-9_]*$'
+      description: Stable product Capability name, as declared in X-App-Capabilities.
+      example: PIX_NFC
+
+    ProblemDetails:
       type: object
       additionalProperties: true
       required: [type, title, status, detail, code, correlationId]
-      description: RFC 9457 Problem Details with stable machine code and correlation.
+      description: >
+        RFC 9457 Problem Details with a stable machine code and the effective
+        Correlation ID (platform ADR 0002).
       properties:
         type:
           type: string
           format: uri
+          description: URI that identifies the problem type.
         title:
           type: string
+          description: Short summary of the problem type.
         status:
           type: integer
           minimum: 400
           maximum: 599
+          description: HTTP status code of this response.
         detail:
           type: string
+          description: Explanation of this occurrence. It contains no sensitive data.
         instance:
           type: string
           format: uri-reference
+          description: URI reference that identifies this occurrence.
         code:
           type: string
           pattern: '^(SDUI|APP|CONTEXT)_[A-Z0-9_]+$'
+          description: Stable machine code that identifies the failure class.
         correlationId:
           type: string
+          minLength: 1
+          maxLength: 128
+          description: Effective Correlation ID of this request.
         errors:
           type: array
+          description: Field-level errors, when the service reports them.
           items:
             $ref: '#/components/schemas/FieldError'
 
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      description: >
+        One field-level error. `field` is a header or parameter name, or a
+        JSON Pointer (RFC 6901) into the request body.
+      properties:
+        field:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+
     AppUpdateProblem:
+      description: |
+        Problem Details for 426. It adds the values that the client needs to
+        update. They come from the server-side compatibility policy, which is
+        never returned as a document.
       allOf:
-        - $ref: '#/components/schemas/Problem'
+        - $ref: '#/components/schemas/ProblemDetails'
         - type: object
           required: [minimumSupportedBuild]
           properties:
             minimumSupportedBuild:
               type: integer
               minimum: 1
+              description: Lowest build that the service still serves.
             minimumSupportedVersion:
               type: string
+              description: Human-readable version of the minimum supported build.
             storeUrl:
               type: string
               format: uri
+              description: Store page where the user can update the application.
 
-    FieldError:
+    HealthStatus:
       type: object
       additionalProperties: false
-      required: [field, message]
+      required: [status]
       properties:
-        field:
+        status:
           type: string
-        message:
+          enum: [ok]
+
+    ReadinessStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
           type: string
+          enum: [ready]

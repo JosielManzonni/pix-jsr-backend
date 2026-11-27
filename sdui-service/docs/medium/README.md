@@ -1,48 +1,61 @@
 ---
 id: sdui-medium-brief
-type: brief
-ontology: openpix-architecture-v1
-title: Medium brief — sdui context
+title: "Medium Brief: SDUI Context"
+type: Guide
 status: active
-context: sdui
+valid_from: 2026-11-27
+scope:
+  system: pix-jsr-backend
+  env: dev
 relations:
-  - type: belongs_to
-    target: ctx-sdui
+  - type: depends_on
+    target: rfc-sdui-001
+  - type: depends_on
+    target: adr-sdui-001
+  - type: depends_on
+    target: adr-sdui-002
+tags:
+  - guide
+  - sdui
+  - medium
+  - publication
 ---
+# Medium Brief: SDUI Context
 
-# Medium brief — contexto sdui
+## Purpose
 
-Os artigos completos gerados a partir deste contexto **não vivem neste
-repositório**. Eles são publicados em `pix-jsr-publication`:
+This guide lists the articles that the maintainers write about the SDUI
+context, and it points to the vault decisions behind each article.
 
-```text
-/home/josiel/Documents/git/articles/medium/pix-jsr-publication/part0-intro/backend/
-├── 01-o-que-e-sdui.md
-├── 02-contract-first-sdui-backend.md
-└── 03-sdui-compatibility-prevention-reaction.md
-```
+## Caveat
 
-Este arquivo guarda apenas o necessário para regenerar ou atualizar esses
-artigos a partir do backend, sem duplicar o texto final aqui.
+The maintainers write the publications separately, in the
+`pix-jsr-publication` repository. The full article text is not in this
+repository. This brief is not the source of a publication. The vault decisions
+and specs are the source. When an article and a vault node disagree, the vault
+node is correct.
 
-## Do que cada artigo trata
+To update a published article, update the vault decision or spec first. Then
+make the article agree with it.
 
-1. **O que é SDUI** — responsabilidades de backend e cliente, analogia com
-   carteiras digitais (Samsung/Google/Apple Wallet), trade-offs, quando não
-   usar. Perfil B (não é específico do Pix JSR).
-2. **Contract-first SDUI backend** — como este serviço trata contrato,
-   catálogo, versionamento e validação antes da publicação.
-3. **SDUI compatibility: prevention vs reaction** — como o backend previne
-   telas incompatíveis (headers do cliente) e como o cliente reage a
-   componentes que não conhece (fallback seguro).
+## Articles
 
-## Onde está a decisão técnica por trás de cada artigo
+1. **What SDUI is.** The responsibilities of the backend and of the client, an
+   analogy with digital wallets, the trade-offs, and when not to use SDUI. The
+   article is for a general audience and is not specific to Pix JSR.
+2. **Contract-first SDUI backend.** How this service handles its contract, the
+   Feature catalog, versioning, and validation before publication.
+3. **SDUI compatibility: prevention and reaction.** How the backend prevents
+   incompatible Screens through the client headers, and how the Renderer
+   reacts to a Component that it does not know, with a safe fallback.
 
-- [[ADR-SDUI-001-typed-request-context-dependencies]] — `../adrs/`
-- [[ADR-SDUI-002-static-json-runtime-source]] — `../adrs/`
-- [[RFC-SDUI-001-mobile-context-and-component-compatibility]] — `../rfcs/`
-- Diagramas de origem (Mermaid/Excalidraw): `../diagrams/`
-- Contexto cruzado: `../../../docs/architecture/contexts/CTX-SDUI.md`
+## Sources of each article
 
-Ao atualizar um artigo publicado, atualize primeiro a decisão técnica aqui;
-o artigo em `pix-jsr-publication` deve refletir a decisão, não o contrário.
+- [[rfc-sdui-001]]: the SDUI mobile contract spec (articles 2 and 3).
+- [[adr-sdui-001]]: typed request context extraction and layered
+  compatibility (articles 2 and 3).
+- [[adr-sdui-002]]: validated static JSON as the interim source (article 2).
+- The Mermaid and Excalidraw diagrams in `sdui-service/docs/diagrams/`
+  (articles 1 and 3).
+- The platform context node of SDUI, `docs/contexts/ctx-sdui.md`, in the
+  platform vault.

@@ -1,16 +1,20 @@
-openapi: 3.0.3
+openapi: 3.2.0
 
 info:
   title: OpenPix JSR Payment API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Payment lifecycle boundary. It creates a Payment from normalized
-    decoded-instruction data (payee Pix key, amount, optional description),
-    confirms or fails it through an Executor, and serves per-user retrieval
-    and history. Creation is idempotent per caller and Idempotency-Key.
-    Payment responses are never cacheable. The service never accepts a raw
-    Pix BR Code payload, performs no DICT operations, and never logs Pix
-    keys, account data, idempotency keys, or internal ids.
+    decoded-instruction data (Payee Pix key, amount, optional description),
+    confirms or fails it through an Executor, and serves Owner-scoped
+    retrieval and history. Creation is idempotent per Owner and
+    Idempotency-Key. Payment responses are never cacheable. The service never
+    accepts a raw Pix BR Code payload, performs no DICT operations, and never
+    logs Pix keys, account data, idempotency keys, or internal ids.
+
+    Version 1.1.0 declares Payment History with the native `query` method.
+    The behavior is specified in the Payment lifecycle spec
+    (`payment-service/docs/specs/payment-lifecycle.md`).
   license:
     name: GNU General Public License v3.0
     url: https://www.gnu.org/licenses/gpl-3.0.html
@@ -24,7 +28,7 @@ security:
 
 tags:
   - name: Payments
-    description: Payment creation, retrieval, and per-user history.
+    description: Payment creation, retrieval, and Owner-scoped history.
   - name: Operational
     description: Liveness and readiness probes.
 
@@ -34,12 +38,12 @@ paths:
       tags: [Payments]
       summary: Create a payment
       description: |
-        Creates a Payment in the `created` state, scoped to the caller
-        identified by the API key. Idempotent per (caller, Idempotency-Key):
-        a replay with the identical body returns the original Payment with
-        200; the same key with a different body is rejected with 409. The
-        request carries only normalized fields; a raw Pix BR Code payload
-        field is never accepted.
+        Creates a Payment in the `created` state, owned by the User that the
+        API key identifies. Idempotent per (Owner, Idempotency-Key): a replay
+        with the identical body returns the original Payment with 200; the
+        same key with a different body is rejected with 409. The request
+        carries only normalized fields; a raw Pix BR Code payload field is
+        never accepted.
       operationId: createPayment
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -68,7 +72,7 @@ paths:
                 $ref: '#/components/schemas/Payment'
         '200':
           description: >
-            Idempotent replay. A Payment was already created for this caller
+            Idempotent replay. A Payment was already created for this Owner
             and Idempotency-Key with an identical body; the original Payment
             is returned and nothing new is persisted.
           headers:
@@ -94,10 +98,10 @@ paths:
       tags: [Payments]
       summary: Retrieve a payment
       description: |
-        Returns the caller's own Payment, including its current `status`.
-        Payments belonging to another caller are indistinguishable from
-        nonexistent ones: 404 with a Problem Details body that discloses
-        nothing about existence. Responses are never cacheable.
+        Returns the Owner's Payment, including its current `status`.
+        Payments of another User are indistinguishable from nonexistent
+        ones: 404 with a Problem Details body that discloses nothing about
+        existence. Responses are never cacheable.
       operationId: getPayment
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -120,20 +124,15 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /payments/history:
-    post:
+    query:
       tags: [Payments]
       summary: Query payment history
-      x-runtime-method: QUERY
       description: |
-        Per-user payment history, newest first, keyset-paginated with an
-        opaque cursor and stable under concurrent inserts.
-
-        OpenAPI 3.0.3 cannot declare the HTTP QUERY method (RFC 10008), so
-        this operation is declared as `post` for schema tooling and gateways.
-        At runtime the service registers the endpoint for the QUERY method
-        only; the declared `post` verb is not served and answers 405 (see the
-        `x-runtime-method` extension note above). Callers that support
-        RFC 10008 SHOULD use QUERY.
+        The Owner's Payment History, newest first, keyset-paginated with an
+        opaque cursor and stable under concurrent inserts. Served with the
+        HTTP QUERY method (RFC 10008). No other method is served on this
+        path; `POST` answers 405 with the code `PAYMENT_METHOD_NOT_ALLOWED`.
+        The request body is optional; without a body the defaults apply.
       operationId: queryPaymentHistory
       parameters:
         - $ref: '#/components/parameters/CorrelationId'
@@ -143,9 +142,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PaymentHistoryQuery'
+            example:
+              limit: 10
       responses:
         '200':
-          description: One page of the caller's payments, newest first.
+          description: One page of the Owner's Payments, newest first.
           headers:
             Cache-Control:
               $ref: '#/components/headers/CacheControlNoStore'
@@ -164,23 +165,43 @@ paths:
     get:
       tags: [Operational]
       summary: Liveness probe
-      description: Answers 200 while the process is alive. Exposes no internals.
+      description: Answers 200 while the process can answer requests. Exposes no internals.
       operationId: healthCheck
       security: []
       responses:
         '200':
           description: The service process is alive.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
 
   /ready:
     get:
       tags: [Operational]
       summary: Readiness probe
-      description: Answers 200 once the service can serve traffic. Exposes no internals.
+      description: Answers 200 when the service can serve traffic and 503 when it cannot. Exposes no internals.
       operationId: readinessCheck
       security: []
       responses:
         '200':
           description: The service is ready to serve traffic.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessStatus'
+              example:
+                status: ready
+        '503':
+          $ref: '#/components/responses/NotReady'
 
 components:
   parameters:
@@ -200,9 +221,10 @@ components:
       in: header
       required: true
       description: |
-        Caller-chosen value that, together with the API key, makes creation
+        Value chosen by the User that, scoped to the Owner, makes creation
         idempotent. A replay with the identical body returns the original
         Payment; the same key with a different body is rejected with 409.
+        A missing or invalid value is rejected with 422.
       schema:
         type: string
         minLength: 1
@@ -235,12 +257,12 @@ components:
       in: header
       name: X-API-Key
       description: |
-        Static API key identifying the calling User (a person, CPF/CNPJ).
+        Static API key identifying the User (a person, CPF/CNPJ).
         Missing or unknown keys are rejected with 401.
 
   responses:
     BadRequest:
-      description: The request body is missing or has an invalid shape.
+      description: The request body is missing, is not valid JSON, or is not a JSON object.
       headers:
         Cache-Control:
           $ref: '#/components/headers/CacheControlNoStore'
@@ -277,7 +299,7 @@ components:
             correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
     NotFound:
       description: >
-        The Payment does not exist or belongs to another caller. The response
+        The Payment does not exist or belongs to another User. The response
         discloses nothing about existence.
       headers:
         Cache-Control:
@@ -331,6 +353,22 @@ components:
             detail: "amount must be a string matching ^\\d+\\.\\d{2}$ within an allowed range."
             code: PAYMENT_VALIDATION_FAILED
             correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
+    NotReady:
+      description: The service cannot serve traffic yet. Exposes no internals.
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://openpix.dev/problems/payment-not-ready
+            title: Service not ready
+            status: 503
+            detail: The service cannot serve traffic yet.
+            code: PAYMENT_NOT_READY
+            correlationId: 01J3Z2K6F8V5YQ6K7H1P4M8S2A
 
   schemas:
     Payment:
@@ -338,35 +376,36 @@ components:
       additionalProperties: false
       required: [id, status, payeePixKey, amount, createdAt, updatedAt]
       description: |
-        A payment in the caller's lifecycle. `status` is managed only by the
-        Payment aggregate: `created` is the initial state; `confirmed` and
-        `failed` are terminal.
+        A Payment of the Owner. `status` is managed only by the Payment
+        aggregate: `created` is the initial state; `confirmed` and `failed`
+        are terminal.
       properties:
         id:
           type: string
-          description: Payment identifier returned to the caller.
+          description: Payment identifier returned to the Owner.
         status:
           $ref: '#/components/schemas/PaymentStatus'
         payeePixKey:
           type: string
           maxLength: 255
-          description: Recipient Pix key value (for example CPF, CNPJ, phone, email, or EVP).
+          description: Payee Pix key value (for example CPF, CNPJ, phone, email, or EVP).
         amount:
           type: string
           maxLength: 10
           pattern: '^\d+\.\d{2}$'
           description: Decimal BRL amount as a string with exactly two decimal places.
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
           maxLength: 200
-          description: Optional reference label or description supplied by the caller.
+          description: Optional reference label or description supplied by the User.
         createdAt:
           type: string
           format: date-time
+          description: Creation time, UTC (RFC 3339).
         updatedAt:
           type: string
           format: date-time
+          description: Time of the last status change, UTC (RFC 3339).
 
     PaymentStatus:
       type: string
@@ -386,7 +425,7 @@ components:
         payeePixKey:
           type: string
           maxLength: 255
-          description: Recipient Pix key value (for example CPF, CNPJ, phone, email, or EVP).
+          description: Payee Pix key value (for example CPF, CNPJ, phone, email, or EVP).
         amount:
           type: string
           maxLength: 10
@@ -396,15 +435,14 @@ components:
             greater than zero and at most 9999999.99 (cap enforced by
             maxLength: 10).
         description:
-          type: string
-          nullable: true
+          type: [string, 'null']
           maxLength: 200
           description: Optional reference label or description for the payment.
 
     PaymentHistoryQuery:
       type: object
       additionalProperties: false
-      description: Optional paging parameters for payment history.
+      description: Optional paging parameters for Payment History.
       properties:
         limit:
           type: integer
@@ -414,15 +452,14 @@ components:
           default: 50
           description: Maximum number of items in the page.
         cursor:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: Opaque keyset cursor returned by the previous page.
 
     PaymentHistoryPage:
       type: object
       additionalProperties: false
       required: [items, nextCursor]
-      description: One page of the caller's payment history, newest first.
+      description: One page of the Owner's Payment History, newest first.
       properties:
         items:
           type: array
@@ -430,30 +467,80 @@ components:
             $ref: '#/components/schemas/Payment'
           description: Payments on this page, each carrying its current `status`.
         nextCursor:
-          type: string
-          nullable: true
+          type: [string, 'null']
           description: Opaque cursor for the next page, or null when this is the last page.
 
     ProblemDetails:
       type: object
       additionalProperties: true
       required: [type, title, status, detail, code, correlationId]
-      description: RFC 9457 Problem Details with stable machine code and correlation.
+      description: >
+        RFC 9457 Problem Details with a stable machine code and the effective
+        Correlation ID (platform ADR 0002).
       properties:
         type:
           type: string
           format: uri
+          description: URI that identifies the problem type.
         title:
           type: string
+          description: Short summary of the problem type.
         status:
           type: integer
           minimum: 400
           maximum: 599
+          description: HTTP status code of this response.
         detail:
           type: string
+          description: Explanation of this occurrence. It contains no sensitive data.
+        instance:
+          type: string
+          format: uri-reference
+          description: URI reference that identifies this occurrence.
         code:
           type: string
-          description: Stable machine code identifying the failure class.
+          pattern: '^PAYMENT_[A-Z0-9_]+$'
+          description: Stable machine code that identifies the failure class.
         correlationId:
           type: string
-          description: Effective correlation identifier carried by the response.
+          minLength: 1
+          maxLength: 128
+          description: Effective Correlation ID of this request.
+        errors:
+          type: array
+          description: Field-level errors, when the service reports them.
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      description: >
+        One field-level error. `field` is a header or parameter name, or a
+        JSON Pointer (RFC 6901) into the request body.
+      properties:
+        field:
+          type: string
+          minLength: 1
+        message:
+          type: string
+          minLength: 1
+
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ReadinessStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready]

@@ -1,3 +1,6 @@
+---
+title: Backend contract boundaries (platform ADR 0001, ADR 0003)
+---
 flowchart LR
     subgraph Client[Mobile Client]
         Mobile[Mobile App]
@@ -5,37 +8,35 @@ flowchart LR
         Mobile <--> LocalCache
     end
 
-    subgraph Experience[Experience Platform]
+    subgraph Experience[SDUI context]
         SDUI[SDUI Service]
-        SDUIContract[(SDUI OpenAPI)]
+        SDUIContract[(SDUI Contract)]
         SDUI --- SDUIContract
-        RepresentationCache[(Representation Cache - evolution)]
+        RepresentationCache[(Representation Cache - future)]
         SDUI -.-> RepresentationCache
     end
 
-    subgraph Entry[Pix Entry]
+    subgraph Entry[Decoding context]
         Decoding[Decoding Service]
-        DecodingContract[(Decoding OpenAPI)]
+        DecodingContract[(Decoding Contract)]
         Decoding --- DecodingContract
     end
 
-    subgraph Payments[Payments]
+    subgraph Payments[Payment context]
         Payment[Payment Service]
-        PaymentContract[(Payment OpenAPI)]
+        PaymentContract[(Payment Contract)]
         Payment --- PaymentContract
     end
 
-    subgraph Platform[Platform and SRE]
-        Observability[Observability Service]
-        ObsContract[(Observability OpenAPI)]
-        Observability --- ObsContract
+    subgraph Observability[Observability boundary - no service, no contract]
+        Telemetry[Telemetry backend - deployment-provided]
     end
 
-    Mobile -->|configuration and screens| SDUI
-    Mobile -->|raw Pix payload| Decoding
-    Mobile -->|payment commands| Payment
-    Decoding -. normalized instruction .-> Payment
+    Mobile -->|Mobile Configuration and Screens| SDUI
+    Mobile -->|raw Pix Payload| Decoding
+    Decoding -->|Decoded Instruction| Mobile
+    Mobile -->|Payment creation with the normalized fields| Payment
 
-    SDUI -. logs metrics traces .-> Observability
-    Decoding -. logs metrics traces .-> Observability
-    Payment -. logs metrics traces .-> Observability
+    SDUI -. redacted logs, metrics, traces .-> Telemetry
+    Decoding -. redacted logs, metrics, traces .-> Telemetry
+    Payment -. redacted logs, metrics, traces .-> Telemetry

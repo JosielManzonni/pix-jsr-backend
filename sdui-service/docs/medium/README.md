@@ -56,6 +56,18 @@ make the article agree with it.
   compatibility (articles 2 and 3).
 - [[adr-sdui-002]]: validated static JSON as the interim source (article 2).
 - The Mermaid and Excalidraw diagrams in `sdui-service/docs/diagrams/`
-  (articles 1 and 3).
+  (articles 1 and 3). `backend_sdui.png` is a render of
+  `00-sdui-responsibility-boundary.mmd`. Edit the `.mmd` source and render the
+  PNG again, for example with
+  `npx @mermaid-js/mermaid-cli -i 00-sdui-responsibility-boundary.mmd -o backend_sdui.png -b white -s 6`.
 - The platform context node of SDUI, `docs/contexts/ctx-sdui.md`, in the
   platform vault.
+
+## Publication art
+
+`backend_sdui_implementation.png` (in this folder) is an illustration for the
+publications. It is not a source of truth. Its Observability panel shows a
+service with its own contract document. That panel is older than platform
+ADR 0003 (`docs/adr/0003-shared-operational-surface.md`), which records that no
+observability service and no observability contract exist. Redraw the panel
+before the illustration is published again.

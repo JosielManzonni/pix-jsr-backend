@@ -21,8 +21,9 @@ Read these before you change behavior:
   - ADRs: `docs/adr/0001-typed-request-context-extraction.md`
     (`adr-sdui-001`) and `docs/adr/0002-static-json-runtime-source.md`
     (`adr-sdui-002`).
-  - Diagrams: `docs/diagrams/` (Mermaid and Excalidraw sources). They are not
-    vault nodes.
+  - Diagrams: `docs/diagrams/` (Mermaid and Excalidraw sources, and
+    `backend_sdui.png`, a render of `00-sdui-responsibility-boundary.mmd`).
+    They are not vault nodes. Keep them in agreement with the spec.
   - Medium brief: `docs/medium/README.md`. The maintainers write the
     publications separately. The vault is their source.
 - Contract: `contracts/openapi.yaml` (OpenAPI 3.2.0). It is the only interface

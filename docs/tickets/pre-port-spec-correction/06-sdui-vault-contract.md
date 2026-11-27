@@ -49,5 +49,13 @@ tags:
 - **Command** (lint verdict checked, because `akashic lint` v0.1.0 exits 0 on an invalid vault): `akashic lint --vault sdui-service/docs --strict | grep -q 'valid = true' && uv run scripts/check_contracts.py sdui-service`
 - **Output**: `Lint result: valid = true, issues = 0`; `PASSED: 1 service(s): sdui-service`. Re-run by the orchestrator on the lane branch and again after the merge (Stage 2: all four vaults valid, `--all` PASSED).
 - **Scope**: lane diff limited to `sdui-service/docs/`, `sdui-service/contracts/openapi.yaml`, `sdui-service/AGENTS.md`; no `*.py` change against `python-reference-v1`.
-- **Contract version**: `1.2.0` (additive). `sdui-service/docs/diagrams/02-sdui-compatibility-negotiation.mmd` still says "Validate Pydantic contract"; diagrams were out of scope.
+- **Contract version**: `1.2.0` (additive). The diagrams were corrected in a follow-up commit (see "Diagram follow-up" below).
 - **Verification Gate**: `VERDICT: PASSED`.
+
+## Diagram follow-up
+
+- `02-sdui-compatibility-negotiation.mmd` now follows the spec evaluation order (400, 426, 404/500, 406 contract, Capability filtering, 406 component, language/ETag/`Last-Modified`, 304, 200) and no longer names a framework.
+- `00-sdui-responsibility-boundary.mmd` is labeled as the target architecture; `backend_sdui.png` is re-rendered from it in English.
+- `sdui-backend-flow.excalidraw` text is in English and names `/openapi.json` (contract served verbatim) instead of a generated documentation page.
+- `backend_sdui_implementation.png` moved to `sdui-service/docs/medium/` as publication art, with a caveat that its Observability panel predates platform ADR 0003.
+- All four `.mmd` files render without error with `@mermaid-js/mermaid-cli@11`.

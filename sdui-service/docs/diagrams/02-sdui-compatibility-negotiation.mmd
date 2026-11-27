@@ -1,23 +1,49 @@
+---
+title: SDUI Screen request evaluation order (SDUI spec, "Evaluation order")
+---
 sequenceDiagram
     participant Client as Mobile Renderer
     participant API as SDUI Service
-    participant Source as Static JSON
+    participant Source as Published documents and server-side data
 
     Client->>API: GET /mobile/v1/screens/pix_home
-    Note over Client,API: App context + contract version + component versions
-    API->>API: Normalize typed request context
-    API->>Source: Read screens.json
-    Source-->>API: Published screen document
-    API->>API: Validate Pydantic contract
-    API->>API: Compare contract and component compatibility
+    Note over Client,API: App context headers, Capabilities, Contract Version, Component Versions, Accept-Language, If-None-Match / If-Modified-Since
 
-    alt compatible
-        API-->>Client: 200 Screen + compatibilityVersion + ETag
-        Client->>Client: Validate renderer support again
-        Client->>Client: Render native components
-    else known incompatibility
+    API->>API: 1. Validate headers and path (typed request context)
+    alt invalid header or path
+        API-->>Client: 400 Problem Details
+    end
+
+    API->>Source: Read compatibility policy
+    API->>API: 2. Compare X-App-Build with minimumSupportedBuild
+    alt build below the minimum
+        API-->>Client: 426 Problem Details + minimumSupportedBuild
+        Client->>Client: Send the User to the store
+    end
+
+    API->>Source: Read the published Screen and its publication time
+    API->>API: 3. Load and validate the document against the contract schema
+    alt Screen not found or document invalid
+        API-->>Client: 404 or 500 Problem Details
+    end
+
+    API->>API: 4. Check the Contract Version
+    alt Contract Version not supported
+        API-->>Client: 406 Problem Details
+    end
+
+    API->>API: 5. Leave out Features and feature Components whose required Capabilities the client did not declare
+    API->>API: 6. Check Component compatibility
+    alt known Component incompatibility
         API-->>Client: 406 Problem Details
         Client->>Client: Apply safe fallback
-    else matching ETag
-        API-->>Client: 304 Not Modified
+    end
+
+    API->>API: 7. Negotiate the language (fallback pt-BR), compute the ETag after filtering, set Last-Modified
+    alt If-None-Match matches, or If-None-Match absent and not modified since If-Modified-Since
+        API-->>Client: 304 Not Modified + ETag + Last-Modified
+    else
+        API-->>Client: 200 Screen + ETag + Last-Modified + Content-Language
+        Client->>Client: Validate renderer support again
+        Client->>Client: Render native components
     end

@@ -53,6 +53,10 @@ the vaults. Use their terms in every vault node.
 - Write all vault content in English.
 - Describe patterns, not framework mechanisms, so that the content applies to
   any implementation language.
+- Diagrams (`diagrams/*.mmd`, `*.excalidraw`, and their PNG renders) are not
+  vault nodes, so the lint does not scan them. They follow the same rules:
+  English, no framework mechanisms, and agreement with the specs and ADRs.
+  When you change a diagram source, render its PNG again.
 
 ## Cross-vault rule
 

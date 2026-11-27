@@ -8,7 +8,9 @@ artifact: spec
 scope:
   system: pix-jsr-backend
   env: dev
-relations: []
+relations:
+  - type: depends_on
+    target: adr-0004-retire-openspec-vault-topology
 tags:
   - spec
   - vault-migration
@@ -185,6 +187,5 @@ The spec scenarios (Given/When/Then) in each service spec are the acceptance sui
 ## Further Notes
 
 - After Slice 4, the frozen Python contract-parity tests are expected to fail. The agent guidance records this.
-- When the platform ADR 0004 (retire OpenSpec) exists, this spec gains a `depends_on` edge to it. The edge is left out now because `L004` rejects a target that does not exist yet.
 - Inference, not verified: Rust OpenAPI crates may not support 3.2.0 yet. The contract seam can parse YAML generically and validate examples with a JSON Schema validator, so this is not a blocker.
 - The `python-reference-v1` tag exists only in the local repository until you approve a push.

@@ -57,8 +57,25 @@ OKF v0.2 accepts only these status values: `active`, `current`, `draft`,
 `proposed`, `superseded`, `resolved`, `abandoned`, `inconclusive`, `archived`,
 `deprecated`, `stable`.
 
+## Type and field mapping
+
+| Legacy `type` | OKF v0.2 node |
+|---|---|
+| `context` | `type: Context` in `contexts/` |
+| `adr` | `type: Decision`, `artifact: adr` |
+| `rfc` | Split into a spec (`type: Architecture`, `artifact: spec`) and an ADR. See the RFC split rule. |
+| `brief` | `type: Guide` |
+| `index`, `schema` | Dropped. Folders and this node replace them. |
+
+| Legacy field | OKF v0.2 field |
+|---|---|
+| `created` | `valid_from` |
+| `context` | Dropped. The vault shows the owning context. A platform node states it with a `depends_on` edge to the context node. |
+| `ontology`, `updated` | Dropped |
+
 ## Naming rules
 
+- Contexts: `contexts/ctx-<context>.md`, in the platform vault only.
 - ADRs: `adr/NNNN-<slug>.md`. Number the ADRs in each vault independently,
   from `0001`.
 - Specs: `specs/<topic>.md`. One behavioral spec per capability.

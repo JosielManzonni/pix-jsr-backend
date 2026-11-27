@@ -2,7 +2,7 @@
 id: ticket-04-decoding-vault-contract
 title: "04 — Decoding vault and contract"
 type: Architecture
-status: active
+status: resolved
 valid_from: 2026-11-27
 artifact: ticket
 lane_type: docs
@@ -29,15 +29,24 @@ tags:
 
 **Stage 1 test:** `akashic lint --vault decoding-service/docs --strict && uv run scripts/check_contracts.py decoding-service`
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The vault has `adr/0001-stateless-payload-decoding.md` and `specs/pix-payload-decoding.md`. The legacy `adrs/` and `rfcs/` folders are gone.
-- [ ] The ADR keeps its decision, consequences, and rejected alternatives. Framework names (`custom_openapi`, `datamodel-code-generator`, `binascii.crc_hqx`, `.venv`) are replaced by the pattern they implemented.
-- [ ] The spec keeps every OpenSpec scenario and adds scenarios for the length-before-charset precedence, a `0.00` amount being accepted, and each `DECODING_*` code.
-- [ ] The spec records the CRC vectors `A5C7`, `F1E4`, `90CA`, `B659`, `9182`, and `2D75` with the input each one covers (taken from tag `python-reference-v1`).
-- [ ] The spec says that `crc_valid` is always `true` on a successful response.
-- [ ] The contract declares `openapi: 3.2.0`, with every `nullable: true` converted to a type union with `"null"`. The `crc_valid` constant is expressed in JSON Schema 2020-12 form.
-- [ ] `ProblemDetails` uses the unified shape. `code` is still constrained by `DecodeErrorCode`. The `400`/`422` mapping is unchanged.
-- [ ] `/health` and `/ready` are declared per the operational-surface spec.
-- [ ] The service agent guidance names the vault, the glossary, the spec, and the Stage 1 command, and says that the Python code is frozen legacy.
-- [ ] The Stage 1 test exits 0.
+- [x] The vault has `adr/0001-stateless-payload-decoding.md` and `specs/pix-payload-decoding.md`. The legacy `adrs/` and `rfcs/` folders are gone.
+- [x] The ADR keeps its decision, consequences, and rejected alternatives. Framework names (`custom_openapi`, `datamodel-code-generator`, `binascii.crc_hqx`, `.venv`) are replaced by the pattern they implemented.
+- [x] The spec keeps every OpenSpec scenario and adds scenarios for the length-before-charset precedence, a `0.00` amount being accepted, and each `DECODING_*` code.
+- [x] The spec records the CRC vectors `A5C7`, `F1E4`, `90CA`, `B659`, `9182`, and `2D75` with the input each one covers (taken from tag `python-reference-v1`).
+- [x] The spec says that `crc_valid` is always `true` on a successful response.
+- [x] The contract declares `openapi: 3.2.0`, with every `nullable: true` converted to a type union with `"null"`. The `crc_valid` constant is expressed in JSON Schema 2020-12 form.
+- [x] `ProblemDetails` uses the unified shape. `code` is still constrained by `DecodeErrorCode`. The `400`/`422` mapping is unchanged.
+- [x] `/health` and `/ready` are declared per the operational-surface spec.
+- [x] The service agent guidance names the vault, the glossary, the spec, and the Stage 1 command, and says that the Python code is frozen legacy.
+- [x] The Stage 1 test exits 0.
+
+## Verification Evidence
+
+- **Lane**: `decoding-vault-contract` (Herdr worktree lane, session 99061921), lane commit `30bc667`, merged into `docs/akashic-vault-migration` as `9c39dd0`.
+- **Command** (lint verdict checked, because `akashic lint` v0.1.0 exits 0 on an invalid vault): `akashic lint --vault decoding-service/docs --strict | grep -q 'valid = true' && uv run scripts/check_contracts.py decoding-service`
+- **Output**: `Lint result: valid = true, issues = 0`; `PASSED: 1 service(s): decoding-service`. Re-run by the orchestrator on the lane branch and again after the merge (Stage 2: all four vaults valid, `--all` PASSED).
+- **Scope**: lane diff limited to `decoding-service/docs/`, `decoding-service/contracts/openapi.yaml`, `decoding-service/AGENTS.md`; no `*.py` change against `python-reference-v1`.
+- **Open questions for maintainers**: the glossary defines EVP as a lowercase UUID, but the frozen code accepts uppercase; the spec records the observed rule ("letter case is not significant"). The 400 on an invalid `X-Correlation-ID` is inferred from the contract, not covered by a frozen test.
+- **Verification Gate**: `VERDICT: PASSED`.

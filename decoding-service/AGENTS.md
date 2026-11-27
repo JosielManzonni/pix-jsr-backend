@@ -1,39 +1,57 @@
 # decoding-service
 
-Stateless Pix/BR Code decoding boundary. It accepts a raw payload and returns
-a normalized, interpreted payment instruction, or a 422 Problem Details body
-when the payload fails strict validation.
+Stateless Pix/BR Code decoding boundary. It accepts a raw Pix Payload and
+returns a Decoded Instruction, or a Problem Details document when the payload
+fails strict validation. It owns the **decoding** bounded context.
 
-## Layout
+## Sources of truth
 
-- `docs/adrs/`, `docs/rfcs/` — decisions owned by this service. Cross-service
-  context: `../docs/architecture/contexts/CTX-DECODING.md`.
-- `contracts/openapi.yaml` — the authoritative OpenAPI contract (the only
-  interface of this service). `models.py` is generated from it.
-- `models.py` — pydantic models generated with `datamodel-code-generator`.
-  Do not hand-edit; regenerate with:
-  `.venv/bin/python -m datamodel_code_generator --input contracts/openapi.yaml --input-file-type openapi --output models.py`
-- `constants.py` — verified Pix/EMV constants (limits, key regexes, CRC
-  parameters, tag maps) with source references to the BACEN Pix manual and
-  EMVCo QRCPS.
-- `utils.py` — raw EMV TLV parser (`parse_emv_tlv`) and CRC16-CCITT. Parses one
-  flat TLV level only.
-- `interpreter.py` — `interpret(payload)` performs semantic validation and
-  returns a `DecodedInstruction`. Raw parse and interpretation are separate
-  modules.
-- `main.py` — FastAPI app and Problem Details handling.
-- `_tests/` — unit + integration tests. Run with `python -m pytest` from this
-  directory (uses `.venv`).
+Read these before you change the Decoding context:
+
+- `CONTEXT.md` — the Decoding glossary. Use its terms (Payee, Pix Key, Decoded
+  Instruction, Location, Merchant). Do not use "recipient", "payer", or
+  "caller".
+- `docs/` — the Decoding vault (Akashic OKF v0.2):
+  - `docs/adr/0001-stateless-payload-decoding.md` — the boundary decision
+    (`adr-decoding-001`).
+  - `docs/specs/pix-payload-decoding.md` — the behavioral spec
+    (`rfc-decoding-001`): the ten-step validation order, the TLV, charset, and
+    CRC16 rules, the CRC known-answer vectors, the error mapping, and the
+    Given/When/Then acceptance scenarios.
+- `contracts/openapi.yaml` — the OpenAPI 3.2.0 contract. It is the only
+  interface of this service.
+- Platform rules that also apply: `../CONTEXT-MAP.md`, `../docs/AGENTS.md`,
+  platform ADR 0002 (`../docs/adr/0002-unified-problem-details.md`), platform
+  ADR 0003 (`../docs/adr/0003-shared-operational-surface.md`), and
+  `../docs/specs/operational-surface.md`.
 
 ## Rules
 
 - **Boundary:** decoding validates and normalizes only. It never creates or
-  persists a payment, and never references another service's internal model.
-- **Never log** the payload string or decoded key material.
-- **Contract-first:** change the contract, regenerate models, then update the
-  endpoint and tests. Error `code` values come from the generated
-  `DecodeErrorCode` enum (`DECODING_*`, plus `CONTEXT_INVALID_REQUEST`) and
-  must never be hard-coded in `constants.py`.
+  persists a payment, and never references the internal model of another
+  service.
+- **Never log** the Pix Payload or the Pix Key.
+- **Contract-first:** change the contract and the spec first, then the
+  implementation. Error `code` values come only from the `DecodeErrorCode`
+  enum of the contract.
 - **Stateless:** no caching, no ETags, no persistence.
-- **Verification:** all tests via `.venv/bin/python -m pytest` from this
-  directory; run the sdui-service suite to confirm no cross-service regression.
+- **Vault:** every Markdown file under `docs/` is an OKF node. A frontmatter
+  relation must target a node inside this vault. Refer to platform nodes in
+  prose only.
+
+## Frozen legacy implementation
+
+The Python code in this directory (`*.py`, `_tests/`, `pytest.ini`,
+`requirements-dev.txt`) is frozen legacy at the tag `python-reference-v1`. Do
+not change it. It stays as porting material (test cases and CRC vectors) until
+the Rust port replaces it. Its contract-parity tests may fail against the
+corrected contract. Do not fix them.
+
+## Verification
+
+Run the Stage 1 gate from the repository root. `akashic lint` v0.1.0 exits 0
+also when the vault is invalid, so the gate also checks the printed verdict:
+
+```bash
+akashic lint --vault decoding-service/docs --strict | tee /dev/stderr | grep -q 'valid = true' && uv run scripts/check_contracts.py decoding-service
+```

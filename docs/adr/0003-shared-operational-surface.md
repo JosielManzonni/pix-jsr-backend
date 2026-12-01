@@ -42,8 +42,8 @@ Today the services differ:
   declares the W3C Trace Context headers in its contract.
 - The older notes linked to an observability RFC and ADR that did not exist.
 
-An operator must probe every service the same way. A Rust port needs one rule
-set before a shared crate exists.
+An operator must probe every service the same way. An implementation needs one
+rule set before any shared code exists.
 
 ## Decision
 

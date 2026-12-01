@@ -41,6 +41,7 @@ tags:
 
 - [x] Before deletion, each OpenSpec requirement heading has a matching requirement in the promoted Decoding or Payment spec.
 - [x] `openspec/` no longer exists, and no file in the repository refers to it, except the historical archive nodes and platform ADR 0004.
+  - Later note: the pre-commit and CI commit added `.gitleaksignore`, which names one archived `openspec/` path to ignore a reviewed false positive in history. `docs/contexts/ctx-platform.md` links platform ADR 0004 by its node ID, which contains `openspec`. Neither is a live use of the directory.
 - [x] The root agent guidance lists the bounded contexts with their vault, glossary, spec, contract, and Stage 1 command, and drops the "unavailable knowledge-graph rebuild" note.
 - [x] The root agent guidance states the Python freeze and the expected Python test failures.
 - [x] `akashic vault reindex` succeeds, and the local `.akashic/` database is ignored by Git.

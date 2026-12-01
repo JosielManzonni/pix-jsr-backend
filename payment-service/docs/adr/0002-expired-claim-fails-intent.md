@@ -62,7 +62,7 @@ for each Payment.
 
 - At-most-once execution is the only safe guarantee with a non-idempotent
   Executor. A second call can move money twice. A User can repair a `failed`
-  Payment with a new request. A User cannot repair a double transfer.
+  Payment with a new request. A User cannot undo money that moved twice.
 - A timeout that is shorter than the Claim Lease makes a slow Executor call
   fail through the normal path before the sweep can act. The sweep then
   handles only a consumer that stopped.

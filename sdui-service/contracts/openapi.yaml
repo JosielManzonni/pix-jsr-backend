@@ -381,7 +381,7 @@ components:
       schema:
         type: string
         maxLength: 128
-        example: '"configuration-v42"'
+        example: '"9f86d081884c7d65"'
     IfModifiedSince:
       name: If-Modified-Since
       in: header
@@ -431,7 +431,7 @@ components:
       required: true
       schema:
         type: string
-        example: '"screen-pix_home-v17"'
+        example: '"3c59dc048e885024"'
     LastModified:
       description: |
         Server-side publication time of the selected document. For a Screen,

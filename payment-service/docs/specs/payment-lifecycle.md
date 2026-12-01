@@ -58,8 +58,8 @@ Claim fails the Payment).
 
 The service SHALL expose `POST /payments`. It SHALL create a Payment from
 normalized fields and SHALL enqueue a pending Payment Intent in the same
-persistence transaction. The transaction SHALL commit the Payment, the Payment
-Intent, and the idempotency record together, or none of them.
+atomic write. That write SHALL commit the Payment, the Payment Intent, and the
+idempotency record together, or none of them.
 
 The request SHALL carry a valid API key and an `Idempotency-Key` header. The
 body SHALL carry `payeePixKey` and `amount`, and MAY carry `description`. The

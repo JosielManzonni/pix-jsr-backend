@@ -181,11 +181,13 @@ class Checker:
         """Yield every mapping of the document, but not example payloads."""
         if isinstance(node, dict):
             yield parts, node
+            # The keys of a properties map are property names, not keywords.
+            names = bool(parts) and parts[-1] in ("properties", "patternProperties")
             for key, value in node.items():
-                if key == "example":
+                if key == "example" and not names:
                     continue
                 if (
-                    key == "examples"
+                    key == "examples" and not names
                 ):  # a Schema array of payloads, or a map of Example Objects
                     for name, example in (
                         value.items() if isinstance(value, dict) else ()

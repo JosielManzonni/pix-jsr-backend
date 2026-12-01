@@ -59,7 +59,7 @@ governs the contract.
 3. Creation idempotency is scoped to the Owner: one uniqueness rule on
    (Owner, Idempotency Key), plus a Request Fingerprint. The repository writes
    the Payment, its pending Payment Intent, and its idempotency record in one
-   transaction. An identical replay returns the original Payment. A different
+   atomic write. An identical replay returns the original Payment. A different
    body with the same Owner and key is an idempotency conflict.
 4. Execution idempotency is a Claim: one atomic conditional update that only
    one consumer can win. The Claim commits before the Executor call, so no

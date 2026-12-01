@@ -39,6 +39,9 @@ Refer to a platform node in prose, with its path.
 
 - `resources/configuration.json` and `resources/screens.json`: the published
   documents.
+- `resources/compatibility-policy.json` and `resources/publication.json`: the
+  compatibility policy and the publication times. Readiness also needs them to
+  load and validate.
 - `resources/assets/`: assets that the runtime reads. Architecture diagrams go
   in `docs/diagrams/`, not here.
 
@@ -48,11 +51,10 @@ Run from the repository root. `akashic lint` exits 0 even when the vault is
 invalid, so the gate also checks the printed verdict:
 
 ```bash
-akashic lint --vault sdui-service/docs --strict | tee /dev/stderr | grep -q 'valid = true' && uv run scripts/check_contracts.py sdui-service
+akashic lint --vault sdui-service/docs --strict | tee /dev/stderr | grep -q 'valid = true' && uv run scripts/check_contracts.py sdui-service --fixtures
 ```
 
-To also check the resources against the contract, add `--fixtures` to the
-contract checker.
+`--fixtures` also checks the resources against the contract.
 
 ## Legacy implementation (frozen)
 

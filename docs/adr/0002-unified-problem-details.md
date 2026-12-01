@@ -38,8 +38,8 @@ three contracts use three different shapes:
 - The Payment contract names the schema `ProblemDetails`. It has no
   `instance` and no `errors`. It does not constrain `code`.
 
-A client that calls more than one service needs one error parser. A Rust port
-needs one shape to implement once.
+A client that calls more than one service needs one error parser. An
+implementation needs one shape to implement once.
 
 ## Decision
 
@@ -100,7 +100,7 @@ The exact schema text that each contract copies is in the
 
 ### Positive
 
-- One error parser and one Rust type serve all services.
+- One error parser and one error type serve all services.
 - A contract checker can verify the shape the same way in every contract.
 
 ### Negative
@@ -129,4 +129,4 @@ Rejected.
 ### Keep a different shape per service
 
 This needs no contract change. But each client then needs one parser per
-service, and the Rust port needs one error type per service. Rejected.
+service, and each implementation needs one error type per service. Rejected.

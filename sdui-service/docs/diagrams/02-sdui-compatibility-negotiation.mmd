@@ -21,7 +21,7 @@ sequenceDiagram
         Client->>Client: Send the User to the store
     end
 
-    API->>Source: Read the published Screen and its publication time
+    API->>Source: Read the published Screen, the Mobile Configuration, and their publication times
     API->>API: 3. Load and validate the document against the contract schema
     alt Screen not found or document invalid
         API-->>Client: 404 or 500 Problem Details
@@ -39,9 +39,9 @@ sequenceDiagram
         Client->>Client: Apply safe fallback
     end
 
-    API->>API: 7. Negotiate the language (fallback pt-BR), compute the ETag after filtering, set Last-Modified
+    API->>API: 7. Negotiate the language (fallback pt-BR), compute the ETag after filtering, set Last-Modified (later of Screen and Mobile Configuration)
     alt If-None-Match matches, or If-None-Match absent and not modified since If-Modified-Since
-        API-->>Client: 304 Not Modified + ETag + Last-Modified
+        API-->>Client: 304 Not Modified + ETag + Last-Modified + Content-Language
     else
         API-->>Client: 200 Screen + ETag + Last-Modified + Content-Language
         Client->>Client: Validate renderer support again

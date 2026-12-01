@@ -1,0 +1,64 @@
+# Commit-time quality gates. CI runs the same hooks:
+#   pre-commit run --all-files
+# Install locally: uv tool install pre-commit && pre-commit install
+#
+# Never-edit areas are excluded from every hook:
+# - reference/bacen/ (BACEN canon, must stay byte-identical)
+# - virtual environments
+# - Obsidian app state (Obsidian rewrites it without a final newline)
+exclude: ^reference/bacen/|(^|/)\.venv[^/]*/|(^|/)\.obsidian/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # The fixers skip the frozen Python implementation (python-reference-v1).
+      - id: trailing-whitespace
+        exclude: &frozen ^(?!scripts/).*\.py$|(^|/)pytest\.ini$|(^|/)requirements[^/]*\.txt$
+      - id: end-of-file-fixer
+        exclude: *frozen
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        files: ^scripts/
+      - id: ruff-format
+        files: ^scripts/
+
+  - repo: local
+    hooks:
+      # akashic lint v0.1.0 exits 0 even when a vault is invalid.
+      - id: vault-lint
+        name: akashic vault lint (strict)
+        entry: >-
+          bash -c 'for v in docs sdui-service/docs decoding-service/docs payment-service/docs;
+          do akashic lint --vault "$v" --strict | grep -q "valid = true"
+          || { echo "vault invalid: $v"; akashic lint --vault "$v" --strict; exit 1; }; done'
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-contracts
+        name: contracts and fixtures
+        entry: uv run --quiet scripts/check_contracts.py --all --fixtures
+        language: system
+        pass_filenames: false
+        always_run: true
+      # 79c6df4 is the commit of the local tag python-reference-v1.
+      - id: python-freeze
+        name: frozen Python reference is unchanged
+        entry: git diff --quiet 79c6df4 -- '*.py' ':!scripts/'
+        language: system
+        pass_filenames: false
+        always_run: true

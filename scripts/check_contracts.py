@@ -73,8 +73,9 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 from urllib.parse import quote
 
 import yaml
@@ -94,8 +95,19 @@ ADR_PROBLEM = "adr-0002-unified-problem-details"
 ADR_SURFACE = "adr-0003-shared-operational-surface"
 
 SCHEMA_MAPS = ("properties", "patternProperties", "$defs", "dependentSchemas")
-SCHEMA_ONE = ("items", "additionalProperties", "not", "if", "then", "else", "contains",
-              "propertyNames", "unevaluatedItems", "unevaluatedProperties", "contentSchema")
+SCHEMA_ONE = (
+    "items",
+    "additionalProperties",
+    "not",
+    "if",
+    "then",
+    "else",
+    "contains",
+    "propertyNames",
+    "unevaluatedItems",
+    "unevaluatedProperties",
+    "contentSchema",
+)
 SCHEMA_LISTS = ("allOf", "anyOf", "oneOf", "prefixItems")
 
 
@@ -104,16 +116,24 @@ class _JsonLikeLoader(yaml.SafeLoader):
 
 
 _JsonLikeLoader.yaml_implicit_resolvers = {
-    key: [(tag, rx) for tag, rx in resolvers
-          if tag not in ("tag:yaml.org,2002:timestamp", "tag:yaml.org,2002:bool")]
+    key: [
+        (tag, rx)
+        for tag, rx in resolvers
+        if tag not in ("tag:yaml.org,2002:timestamp", "tag:yaml.org,2002:bool")
+    ]
     for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
 _JsonLikeLoader.add_implicit_resolver(
-    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+    "tag:yaml.org,2002:bool",
+    re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
+    list("tTfF"),
+)
 
 
 def pointer(parts: list[Any]) -> str:
-    return "#" + "".join("/" + str(p).replace("~", "~0").replace("/", "~1") for p in parts)
+    return "#" + "".join(
+        "/" + str(p).replace("~", "~0").replace("/", "~1") for p in parts
+    )
 
 
 class Checker:
@@ -155,15 +175,21 @@ class Checker:
                 return None
         return None
 
-    def walk_data(self, node: Any, parts: list[Any]) -> Iterator[tuple[list[Any], dict[str, Any]]]:
+    def walk_data(
+        self, node: Any, parts: list[Any]
+    ) -> Iterator[tuple[list[Any], dict[str, Any]]]:
         """Yield every mapping of the document, but not example payloads."""
         if isinstance(node, dict):
             yield parts, node
             for key, value in node.items():
                 if key == "example":
                     continue
-                if key == "examples":  # a Schema array of payloads, or a map of Example Objects
-                    for name, example in value.items() if isinstance(value, dict) else ():
+                if (
+                    key == "examples"
+                ):  # a Schema array of payloads, or a map of Example Objects
+                    for name, example in (
+                        value.items() if isinstance(value, dict) else ()
+                    ):
                         if isinstance(example, dict):  # keep its $ref, skip its payload
                             yield parts + [key, name], example
                     continue
@@ -177,15 +203,25 @@ class Checker:
             ref = node.get("$ref")
             if isinstance(ref, str):
                 if not ref.startswith("#"):
-                    self.fail("ref", f"{pointer(parts)}: reference to another file {ref!r} is not allowed")
+                    self.fail(
+                        "ref",
+                        f"{pointer(parts)}: reference to another file {ref!r} is not allowed",
+                    )
                 else:
                     try:
                         self.resolve(ref)
                     except (KeyError, IndexError, ValueError):
                         self.fail("ref", f"{pointer(parts)}: {ref!r} does not resolve")
             parent = parts[-1] if parts else None
-            if "nullable" in node and parent not in ("properties", "patternProperties", "mapping"):
-                self.fail("nullable", f"{pointer(parts)}: 'nullable' is not OpenAPI 3.2.0; use type [x, 'null']")
+            if "nullable" in node and parent not in (
+                "properties",
+                "patternProperties",
+                "mapping",
+            ):
+                self.fail(
+                    "nullable",
+                    f"{pointer(parts)}: 'nullable' is not OpenAPI 3.2.0; use type [x, 'null']",
+                )
 
     # -- operations -------------------------------------------------------
 
@@ -215,39 +251,70 @@ class Checker:
                 self.fail("probe", f"GET {path} is not declared ({ADR_SURFACE})")
                 continue
             if op.get("security") != []:
-                self.fail("probe", f"GET {path} must declare 'security: []' ({ADR_SURFACE})")
+                self.fail(
+                    "probe", f"GET {path} must declare 'security: []' ({ADR_SURFACE})"
+                )
             declared = {str(code) for code in (op.get("responses") or {})}
             for code in codes:
                 if code not in declared:
-                    self.fail("probe", f"GET {path} does not declare response {code} (spec-operational-surface)")
+                    self.fail(
+                        "probe",
+                        f"GET {path} does not declare response {code} (spec-operational-surface)",
+                    )
 
     # -- Problem Details --------------------------------------------------
 
     def check_problem_schema(self) -> None:
-        schema = ((self.doc.get("components") or {}).get("schemas") or {}).get("ProblemDetails")
+        schema = ((self.doc.get("components") or {}).get("schemas") or {}).get(
+            "ProblemDetails"
+        )
         if not isinstance(schema, dict):
-            self.fail("problem-details", f"components.schemas.ProblemDetails is missing ({ADR_PROBLEM})")
+            self.fail(
+                "problem-details",
+                f"components.schemas.ProblemDetails is missing ({ADR_PROBLEM})",
+            )
             return
         required = set(schema.get("required") or [])
         if required != PROBLEM_REQUIRED:
-            self.fail("problem-details", f"required must be exactly {sorted(PROBLEM_REQUIRED)}, "
-                      f"found {sorted(required)} ({ADR_PROBLEM})")
+            self.fail(
+                "problem-details",
+                f"required must be exactly {sorted(PROBLEM_REQUIRED)}, "
+                f"found {sorted(required)} ({ADR_PROBLEM})",
+            )
         props = schema.get("properties") or {}
         for name in sorted((PROBLEM_REQUIRED | PROBLEM_OPTIONAL) - set(props)):
-            self.fail("problem-details", f"property {name!r} is missing ({ADR_PROBLEM})")
+            self.fail(
+                "problem-details", f"property {name!r} is missing ({ADR_PROBLEM})"
+            )
         if schema.get("additionalProperties") is False:
-            self.fail("problem-details", "additionalProperties must not be false: extensions use allOf")
+            self.fail(
+                "problem-details",
+                "additionalProperties must not be false: extensions use allOf",
+            )
         for name, expected in (("status", "integer"), ("correlationId", "string")):
-            if name in props and (self.deref(props[name]) or {}).get("type") != expected:
-                self.fail("problem-details", f"property {name!r} must have type {expected}")
+            if (
+                name in props
+                and (self.deref(props[name]) or {}).get("type") != expected
+            ):
+                self.fail(
+                    "problem-details", f"property {name!r} must have type {expected}"
+                )
         if "code" in props and not self.constrains_code(props["code"]):
-            self.fail("problem-details", f"property 'code' needs a service-owned 'pattern' or 'enum' ({ADR_PROBLEM})")
+            self.fail(
+                "problem-details",
+                f"property 'code' needs a service-owned 'pattern' or 'enum' ({ADR_PROBLEM})",
+            )
         if "errors" in props:
             errors = self.deref(props["errors"]) or {}
             item = self.deref(errors.get("items")) or {}
-            if errors.get("type") != "array" or not {"field", "message"} <= set(item.get("required") or []):
-                self.fail("problem-details", "property 'errors' must be an array of objects that require "
-                          f"'field' and 'message' ({ADR_PROBLEM})")
+            if errors.get("type") != "array" or not {"field", "message"} <= set(
+                item.get("required") or []
+            ):
+                self.fail(
+                    "problem-details",
+                    "property 'errors' must be an array of objects that require "
+                    f"'field' and 'message' ({ADR_PROBLEM})",
+                )
 
     def constrains_code(self, schema: Any, depth: int = 0) -> bool:
         if depth > 5 or not isinstance(schema, dict):
@@ -255,7 +322,9 @@ class Checker:
         if "pattern" in schema or "enum" in schema:
             return True
         parts = [schema.get("$ref")] if isinstance(schema.get("$ref"), str) else []
-        targets = [self.deref({"$ref": ref}) for ref in parts] + list(schema.get("allOf") or [])
+        targets = [self.deref({"$ref": ref}) for ref in parts] + list(
+            schema.get("allOf") or []
+        )
         return any(self.constrains_code(target, depth + 1) for target in targets)
 
     def references_problem(self, schema: Any, depth: int = 0) -> bool:
@@ -264,9 +333,13 @@ class Checker:
         ref = schema.get("$ref")
         if ref == PROBLEM_REF:
             return True
-        if isinstance(ref, str) and self.references_problem(self.deref(schema), depth + 1):
+        if isinstance(ref, str) and self.references_problem(
+            self.deref(schema), depth + 1
+        ):
             return True
-        return any(self.references_problem(s, depth + 1) for s in schema.get("allOf") or [])
+        return any(
+            self.references_problem(s, depth + 1) for s in schema.get("allOf") or []
+        )
 
     def check_error_responses(self) -> None:
         for parts, op in self.operations():
@@ -280,20 +353,31 @@ class Checker:
                     continue  # the dangling $ref is reported by the 'ref' check
                 media = (response.get("content") or {}).get("application/problem+json")
                 if not isinstance(media, dict):
-                    self.fail("error-response", f"{where}: must declare application/problem+json ({ADR_PROBLEM})")
+                    self.fail(
+                        "error-response",
+                        f"{where}: must declare application/problem+json ({ADR_PROBLEM})",
+                    )
                 elif not self.references_problem(media.get("schema")):
-                    self.fail("error-response", f"{where}: schema must reference {PROBLEM_REF} "
-                              f"directly or through allOf ({ADR_PROBLEM})")
+                    self.fail(
+                        "error-response",
+                        f"{where}: schema must reference {PROBLEM_REF} "
+                        f"directly or through allOf ({ADR_PROBLEM})",
+                    )
 
     # -- examples ---------------------------------------------------------
 
-    def validate(self, check: str, schema_parts: list[Any], instance: Any, where: str) -> None:
+    def validate(
+        self, check: str, schema_parts: list[Any], instance: Any, where: str
+    ) -> None:
         ref = DOC_URI + quote(pointer(schema_parts), safe="#/~")
         validator = Draft202012Validator({"$ref": ref}, registry=self.registry)
         try:
             error = best_match(validator.iter_errors(instance))
-        except Exception as exc:  # unresolvable $ref or a broken schema
-            self.fail(check, f"{where}: cannot validate: {exc.__class__.__name__}: {exc}")
+        # Report any failure (unresolvable $ref, broken schema) as a check failure.
+        except Exception as exc:  # noqa: BLE001
+            self.fail(
+                check, f"{where}: cannot validate: {exc.__class__.__name__}: {exc}"
+            )
             return
         if error is not None:
             at = "/" + "/".join(str(p) for p in error.absolute_path)
@@ -305,25 +389,40 @@ class Checker:
             return
         schema_parts = parts + ["schema"]
         if "example" in owner:
-            self.validate("example", schema_parts, owner["example"], pointer(parts + ["example"]))
+            self.validate(
+                "example", schema_parts, owner["example"], pointer(parts + ["example"])
+            )
         for name, example in (owner.get("examples") or {}).items():
             example = self.deref(example)
             if not isinstance(example, dict):
                 continue
             for key in ("value", "dataValue"):
                 if key in example:
-                    self.validate("example", schema_parts, example[key], pointer(parts + ["examples", name, key]))
+                    self.validate(
+                        "example",
+                        schema_parts,
+                        example[key],
+                        pointer(parts + ["examples", name, key]),
+                    )
 
     def walk_schema(self, schema: Any, parts: list[Any]) -> None:
         if not isinstance(schema, dict):
             return
         if "example" in schema:
-            self.validate("example", parts, schema["example"], pointer(parts + ["example"]))
+            self.validate(
+                "example", parts, schema["example"], pointer(parts + ["example"])
+            )
         if isinstance(schema.get("examples"), list):
             for index, value in enumerate(schema["examples"]):
-                self.validate("example", parts, value, pointer(parts + ["examples", index]))
+                self.validate(
+                    "example", parts, value, pointer(parts + ["examples", index])
+                )
         for key in SCHEMA_MAPS:
-            for name, sub in (schema.get(key) or {}).items() if isinstance(schema.get(key), dict) else ():
+            for name, sub in (
+                (schema.get(key) or {}).items()
+                if isinstance(schema.get(key), dict)
+                else ()
+            ):
                 self.walk_schema(sub, parts + [key, name])
         for key in SCHEMA_ONE:
             self.walk_schema(schema.get(key), parts + [key])
@@ -370,7 +469,10 @@ class Checker:
             self.walk_response(response, ["components", "responses", name])
         for name, body in (components.get("requestBodies") or {}).items():
             if isinstance(body, dict):
-                self.walk_content(body.get("content"), ["components", "requestBodies", name, "content"])
+                self.walk_content(
+                    body.get("content"),
+                    ["components", "requestBodies", name, "content"],
+                )
         self.walk_content(components.get("mediaTypes"), ["components", "mediaTypes"])
         for parts, item in self.path_items():
             for index, param in enumerate(item.get("parameters") or []):
@@ -383,29 +485,49 @@ class Checker:
     def check_fixtures(self, service_dir: Path) -> None:
         resources = service_dir / "resources"
         try:
-            configuration = json.loads((resources / "configuration.json").read_text(encoding="utf-8"))
-            collection = json.loads((resources / "screens.json").read_text(encoding="utf-8"))
+            configuration = json.loads(
+                (resources / "configuration.json").read_text(encoding="utf-8")
+            )
+            collection = json.loads(
+                (resources / "screens.json").read_text(encoding="utf-8")
+            )
         except (OSError, json.JSONDecodeError) as exc:
             self.fail("fixtures", f"cannot read resources: {exc}")
             return
-        self.validate("fixtures", ["components", "schemas", "AppConfiguration"], configuration,
-                      "resources/configuration.json")
-        feature_ids = {f.get("id") for f in configuration.get("features") or [] if isinstance(f, dict)}
+        self.validate(
+            "fixtures",
+            ["components", "schemas", "AppConfiguration"],
+            configuration,
+            "resources/configuration.json",
+        )
+        feature_ids = {
+            f.get("id")
+            for f in configuration.get("features") or []
+            if isinstance(f, dict)
+        }
         screens = collection.get("screens") if isinstance(collection, dict) else None
         if isinstance(screens, dict):
             screens = list(screens.values())
         if not isinstance(screens, list):
-            self.fail("fixtures", "resources/screens.json: 'screens' must be an array or a map")
+            self.fail(
+                "fixtures",
+                "resources/screens.json: 'screens' must be an array or a map",
+            )
             return
         for index, screen in enumerate(screens):
             label = f"resources/screens.json: screen {screen.get('id', index) if isinstance(screen, dict) else index}"
             if isinstance(screen, dict) and "contractVersion" in collection:
                 screen = {"contractVersion": collection["contractVersion"], **screen}
-            self.validate("fixtures", ["components", "schemas", "Screen"], screen, label)
+            self.validate(
+                "fixtures", ["components", "schemas", "Screen"], screen, label
+            )
             for feature_id in sorted(set(find_feature_ids(screen))):
                 if feature_id not in feature_ids:
-                    self.fail("fixtures", f"{label}: featureId {feature_id!r} has no Feature in "
-                              "resources/configuration.json")
+                    self.fail(
+                        "fixtures",
+                        f"{label}: featureId {feature_id!r} has no Feature in "
+                        "resources/configuration.json",
+                    )
 
 
 def find_feature_ids(node: Any) -> Iterator[Any]:
@@ -433,7 +555,9 @@ def check_service(root: Path, service: str, fixtures: bool) -> list[str]:
     checker = Checker(service, doc)
     version = doc.get("openapi")
     if version != OPENAPI_VERSION:
-        checker.fail("openapi-version", f"expected {OPENAPI_VERSION!r}, found {version!r}")
+        checker.fail(
+            "openapi-version", f"expected {OPENAPI_VERSION!r}, found {version!r}"
+        )
     checker.check_refs_and_nullable()
     checker.check_probes()
     checker.check_problem_schema()
@@ -447,12 +571,22 @@ def check_service(root: Path, service: str, fixtures: bool) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("services", nargs="*", help="service directory names")
-    parser.add_argument("--all", action="store_true", help="check " + ", ".join(ALL_SERVICES))
-    parser.add_argument("--fixtures", action="store_true", help="also check the sdui-service resources")
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
-                        help="directory that contains the services (default: repository root)")
+    parser.add_argument(
+        "--all", action="store_true", help="check " + ", ".join(ALL_SERVICES)
+    )
+    parser.add_argument(
+        "--fixtures", action="store_true", help="also check the sdui-service resources"
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path(__file__).resolve().parent.parent,
+        help="directory that contains the services (default: repository root)",
+    )
     args = parser.parse_args(argv)
-    services = list(dict.fromkeys([*args.services, *(ALL_SERVICES if args.all else ())]))
+    services = list(
+        dict.fromkeys([*args.services, *(ALL_SERVICES if args.all else ())])
+    )
     if not services:
         parser.error("name at least one service, or use --all")
     failures: list[str] = []
@@ -462,8 +596,10 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     failed = sorted({line.split(":", 1)[0] for line in failures})
     if failures:
-        print(f"FAILED: {len(failures)} failure(s) in {len(failed)} of {len(services)} service(s): "
-              + ", ".join(failed))
+        print(
+            f"FAILED: {len(failures)} failure(s) in {len(failed)} of {len(services)} service(s): "
+            + ", ".join(failed)
+        )
         return 1
     print(f"PASSED: {len(services)} service(s): " + ", ".join(services))
     return 0

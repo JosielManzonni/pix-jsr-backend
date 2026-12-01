@@ -1,0 +1,57 @@
+name: gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  AKASHIC_VERSION: 0.1.0
+  GITLEAKS_VERSION: 8.30.0
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the freeze check compares against commit 79c6df4,
+      # and the secret scan reads every commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Cache akashic
+        id: akashic-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/akashic
+          key: akashic-${{ runner.os }}-${{ env.AKASHIC_VERSION }}
+
+      - name: Install akashic
+        if: steps.akashic-cache.outputs.cache-hit != 'true'
+        run: cargo install akashic-core --version "$AKASHIC_VERSION" --locked
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # The gitleaks hook scans only staged changes, so CI scans the history below.
+      - name: Run pre-commit hooks
+        env:
+          SKIP: gitleaks
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+
+      - name: Scan git history for secrets
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$tarball"
+          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          ./gitleaks git --redact --no-banner .

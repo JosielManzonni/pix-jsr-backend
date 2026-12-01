@@ -1,0 +1,8 @@
+# Extend the default gitleaks rules.
+[extend]
+useDefault = true
+
+# A Pix random key (EVP) is a UUID. It is test and contract data, not a secret.
+[[allowlists]]
+description = "Pix random keys (EVP) are UUIDs"
+regexes = ['''^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$''']

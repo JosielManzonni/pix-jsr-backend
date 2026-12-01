@@ -400,6 +400,67 @@ time reaches the client only through the `Last-Modified` header.
 - **And** the body contains no `publishedAt` member
 - **And** the body contains no `minimumSupportedBuild` member
 
+### Requirement: Published resource documents
+
+The service SHALL read four published resource documents. Each document is a
+JSON object with these members:
+
+- **Mobile Configuration**: one `AppConfiguration` document, as the contract
+  defines it.
+- **Screen collection**: `contractVersion` (required, integer, at least `1`)
+  and `screens` (required, array). Each item of `screens` is a Screen without
+  its `contractVersion` member. The service SHALL copy the collection
+  `contractVersion` onto each Screen before it validates the Screen against
+  `Screen`. The service SHALL find a Screen by its `id`.
+- **Compatibility policy**: `platforms` (required, object). Each key of
+  `platforms` is an `X-App-Platform` value. Each value is an object with
+  `minimumSupportedBuild` (required, integer, at least `1`),
+  `minimumSupportedVersion` (optional, string), and `storeUrl` (optional,
+  absolute URI).
+- **Publication time**: `configuration` (required, object) with `publishedAt`,
+  and `screens` (required, object). Each key of `screens` is a Screen `id`, and
+  each value is an object with `publishedAt`. Each `publishedAt` is an RFC 3339
+  date-time in UTC. Every Screen in the Screen collection SHALL have an entry.
+
+A Screen collection that does not have this shape is an invalid Screen. A
+compatibility policy or a publication time that does not have this shape is
+invalid. The answers for these failures are in "Document loading and
+validation".
+
+#### Scenario: A Screen takes the Contract Version of its collection
+
+- **Given** a Screen collection with `contractVersion: 1` and the Screen
+  `pix_home` without a `contractVersion` member
+- **When** the client sends `GET /mobile/v1/screens/pix_home` with the
+  baseline request
+- **Then** the response status is `200`
+- **And** the body `contractVersion` is `1`
+
+#### Scenario: A Screen collection without a screens array
+
+- **Given** a Screen collection whose `screens` member is not an array
+- **When** the client sends `GET /mobile/v1/screens/pix_home` with the
+  baseline request
+- **Then** the response status is `500`
+- **And** the `code` is `SDUI_INVALID_SCREEN`
+
+#### Scenario: A policy entry without a minimum build
+
+- **Given** a compatibility policy whose `android` entry has no
+  `minimumSupportedBuild` member
+- **When** the client sends `GET /mobile/v1/configuration` with the baseline
+  request
+- **Then** the response status is `500`
+- **And** the `code` is `SDUI_INTERNAL_ERROR`
+
+#### Scenario: A Screen without a publication time
+
+- **Given** a publication time without an entry for the Screen `pix_home`
+- **When** the client sends `GET /mobile/v1/screens/pix_home` with the
+  baseline request
+- **Then** the response status is `500`
+- **And** the `code` is `SDUI_INTERNAL_ERROR`
+
 ### Requirement: Document loading and validation
 
 The service SHALL validate each published document against its contract

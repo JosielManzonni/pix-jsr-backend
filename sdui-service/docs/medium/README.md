@@ -65,9 +65,10 @@ make the article agree with it.
 
 ## Publication art
 
-`backend_sdui_implementation.png` (in this folder) is an illustration for the
-publications. It is not a source of truth. Its Observability panel shows a
-service with its own contract document. That panel is older than platform
-ADR 0003 (`docs/adr/0003-shared-operational-surface.md`), which records that no
-observability service and no observability contract exist. Redraw the panel
-before the illustration is published again.
+The illustration `backend_sdui_implementation.png` was removed from this
+folder. Its Observability panel showed a service with its own contract
+document, which contradicts platform ADR 0003
+(`docs/adr/0003-shared-operational-surface.md`): no observability service and
+no observability contract exist. The image stays in the git history, at
+`python-reference-v1:sdui-service/docs/diagrams/backend_sdui_implementation.png`.
+Redraw it from the current diagrams before a publication uses it again.

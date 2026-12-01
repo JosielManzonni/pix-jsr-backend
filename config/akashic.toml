@@ -27,6 +27,9 @@ adapter = "vault"
 remote = "origin"
 base_branch = "main"
 
+# These directories hold platform (cross-service) specs and ADRs only. A spec or
+# ADR that one service owns goes in that service vault instead:
+# <service>/docs/specs/ and <service>/docs/adr/ (see docs/AGENTS.md).
 [workflow.docs]
 adapter = "vault"
 specs_dir = "docs/specs"

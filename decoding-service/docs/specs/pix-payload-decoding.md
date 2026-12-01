@@ -693,6 +693,21 @@ real Pix Keys or personal data.
 - **Then** it is served from `decoding-service/contracts/openapi.yaml`
 - **And** it references no internal model or table of another service
 
+### Requirement: Contract parity
+
+The service SHALL publish its OpenAPI description at `GET /openapi.json`. The
+published description SHALL be equal, as data, to
+`decoding-service/contracts/openapi.yaml`. The service SHALL NOT generate the
+description from code, and SHALL NOT add, remove, or change any member.
+
+#### Scenario: The published description is the contract
+
+- **Given** a running service
+- **When** a client sends `GET /openapi.json`
+- **Then** the response status is `200`
+- **And** the parsed body is equal to the parsed
+  `decoding-service/contracts/openapi.yaml`
+
 ### Requirement: Additive evolution
 
 A change to the contract SHALL be additive in the same public version: a new

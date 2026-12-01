@@ -37,6 +37,9 @@ it adds a database, schema migrations, and a publication workflow.
    - the server-side compatibility policy;
    - the server-side publication metadata, which holds the publication time of
      each document.
+
+   The SDUI mobile contract spec ([[rfc-sdui-001]]), requirement "Published
+   resource documents", defines the shape of each document.
 2. A resource module reads and locates the documents. It does not depend on
    the HTTP layer.
 3. The service validates each document against the contract schemas before it

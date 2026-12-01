@@ -109,10 +109,17 @@ SCHEMA_ONE = (
     "contentSchema",
 )
 SCHEMA_LISTS = ("allOf", "anyOf", "oneOf", "prefixItems")
+RFC3339_UTC = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$"
+)
 
 
-class _JsonLikeLoader(yaml.SafeLoader):
-    """SafeLoader without timestamp and yes/no/on/off booleans."""
+class _JsonLikeLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+    """SafeLoader without timestamp and yes/no/on/off booleans.
+
+    Uses the libyaml parser when it is available. The resolvers below apply to
+    both parsers, so the parsed tree is the same.
+    """
 
 
 _JsonLikeLoader.yaml_implicit_resolvers = {
@@ -508,12 +515,10 @@ class Checker:
             if isinstance(f, dict)
         }
         screens = collection.get("screens") if isinstance(collection, dict) else None
-        if isinstance(screens, dict):
-            screens = list(screens.values())
         if not isinstance(screens, list):
             self.fail(
                 "fixtures",
-                "resources/screens.json: 'screens' must be an array or a map",
+                "resources/screens.json: 'screens' must be an array",
             )
             return
         for index, screen in enumerate(screens):
@@ -530,6 +535,78 @@ class Checker:
                         f"{label}: featureId {feature_id!r} has no Feature in "
                         "resources/configuration.json",
                     )
+        screen_ids = [s.get("id") for s in screens if isinstance(s, dict)]
+        self.check_policy(resources / "compatibility-policy.json")
+        self.check_publication(resources / "publication.json", screen_ids)
+
+    def read_resource(self, path: Path) -> Any:
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            self.fail("fixtures", f"cannot read resources/{path.name}: {exc}")
+            return None
+
+    def check_policy(self, path: Path) -> None:
+        # Shape: SDUI spec, requirement "Published resource documents".
+        label = f"resources/{path.name}"
+        policy = self.read_resource(path)
+        if policy is None:
+            return
+        platforms = policy.get("platforms") if isinstance(policy, dict) else None
+        if not isinstance(platforms, dict):
+            self.fail("fixtures", f"{label}: 'platforms' must be an object")
+            return
+        for name, entry in platforms.items():
+            where = f"{label}: platform {name!r}"
+            if not isinstance(entry, dict):
+                self.fail("fixtures", f"{where} must be an object")
+                continue
+            build = entry.get("minimumSupportedBuild")
+            if isinstance(build, bool) or not isinstance(build, int) or build < 1:
+                self.fail(
+                    "fixtures",
+                    f"{where}: 'minimumSupportedBuild' must be an integer >= 1",
+                )
+            if "minimumSupportedVersion" in entry and not isinstance(
+                entry["minimumSupportedVersion"], str
+            ):
+                self.fail(
+                    "fixtures", f"{where}: 'minimumSupportedVersion' must be a string"
+                )
+            if "storeUrl" in entry and not (
+                isinstance(entry["storeUrl"], str)
+                and re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://\S+$", entry["storeUrl"])
+            ):
+                self.fail("fixtures", f"{where}: 'storeUrl' must be an absolute URI")
+
+    def check_publication(self, path: Path, screen_ids: list[Any]) -> None:
+        # Shape: SDUI spec, requirement "Published resource documents".
+        label = f"resources/{path.name}"
+        publication = self.read_resource(path)
+        if publication is None:
+            return
+        if not isinstance(publication, dict):
+            self.fail("fixtures", f"{label}: must be an object")
+            return
+        self.check_published_at(
+            label, "configuration", publication.get("configuration")
+        )
+        screens = publication.get("screens")
+        if not isinstance(screens, dict):
+            self.fail("fixtures", f"{label}: 'screens' must be an object")
+            return
+        for screen_id in screen_ids:
+            self.check_published_at(
+                label, f"screens.{screen_id}", screens.get(screen_id)
+            )
+
+    def check_published_at(self, label: str, where: str, entry: Any) -> None:
+        value = entry.get("publishedAt") if isinstance(entry, dict) else None
+        if not (isinstance(value, str) and RFC3339_UTC.match(value)):
+            self.fail(
+                "fixtures",
+                f"{label}: '{where}.publishedAt' must be an RFC 3339 UTC date-time",
+            )
 
 
 def find_feature_ids(node: Any) -> Iterator[Any]:

@@ -82,6 +82,20 @@ OKF v0.2 accepts only these status values: `active`, `current`, `draft`,
 - Keep existing node IDs when you migrate a node, so that history and links stay
   traceable.
 
+### Node IDs
+
+Two ID schemes exist. Do not rename an ID to make them uniform.
+
+| Vault | Scheme | Examples |
+|---|---|---|
+| Service vaults | `adr-<context>-NNN` for an ADR, where `NNN` is the file number; `rfc-<context>-NNN` for a spec migrated from an RFC | `adr-payment-002`, `rfc-sdui-001` |
+| Platform vault, migrated nodes | The legacy ID | `adr-platform-001`, `rfc-platform-001` |
+| Platform vault, nodes created after the migration | `adr-NNNN-<slug>` for an ADR, the file name without `.md`; `spec-<topic>` for a spec | `adr-0002-unified-problem-details`, `spec-operational-surface` |
+
+A context node is `ctx-<context>`. Before you write a `[[wikilink]]` or a
+prose reference to another vault, read the `id:` line of the target node. Lint
+does not check a prose reference across vaults.
+
 ## RFC split rule
 
 The vaults have no RFC node type. Split the content of each legacy RFC into two

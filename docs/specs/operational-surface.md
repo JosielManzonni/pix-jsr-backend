@@ -106,51 +106,16 @@ a version, or an error message.
 
 ### Requirement: Readiness meaning per context
 
-Each service SHALL be ready only when it can serve its public operations:
+Each service SHALL be ready only when it can serve its public operations. The
+spec of each service defines its readiness inputs and holds the readiness
+scenarios. This spec does not restate them:
 
-- `sdui-service` SHALL be ready only when both published documents, the
-  Mobile Configuration and the Screen collection, load and validate against
-  their schemas. When a load or a validation fails, the service SHALL be not
-  ready.
-- `decoding-service` SHALL be ready when its startup is complete. Decoding has
-  no runtime dependency.
-- `payment-service` SHALL be ready only when its database answers a query and
-  its Payment Intent consumer runs.
-
-#### Scenario: SDUI is not ready when a document is invalid
-
-- **Given** an SDUI service whose Screen collection does not validate against
-  the `Screen` schema
-- **When** a client sends `GET /ready`
-- **Then** the response status is `503`
-- **And** the `code` is `SDUI_NOT_READY`
-
-#### Scenario: SDUI is ready when both documents validate
-
-- **Given** an SDUI service whose Mobile Configuration and Screen collection
-  load and validate
-- **When** a client sends `GET /ready`
-- **Then** the response status is `200`
-
-#### Scenario: Decoding is ready after startup
-
-- **Given** a Decoding service that completed its startup
-- **When** a client sends `GET /ready`
-- **Then** the response status is `200`
-
-#### Scenario: Payment is not ready without its database
-
-- **Given** a Payment service whose database does not answer
-- **When** a client sends `GET /ready`
-- **Then** the response status is `503`
-- **And** the `code` is `PAYMENT_NOT_READY`
-
-#### Scenario: Payment is not ready when the consumer stopped
-
-- **Given** a Payment service whose database answers
-- **And** whose Payment Intent consumer does not run
-- **When** a client sends `GET /ready`
-- **Then** the response status is `503`
+- `sdui-service`: `sdui-service/docs/specs/sdui-mobile-contract.md`,
+  requirement "Probes".
+- `decoding-service`: `decoding-service/docs/specs/pix-payload-decoding.md`,
+  requirement "Operational probes".
+- `payment-service`: `payment-service/docs/specs/payment-lifecycle.md`,
+  requirement "Operational surface".
 
 ### Requirement: Probes need no request context
 

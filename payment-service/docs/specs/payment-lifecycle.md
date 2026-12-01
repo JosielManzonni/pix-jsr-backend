@@ -43,6 +43,12 @@ Claim fails the Payment).
 
 - The contract is `payment-service/contracts/openapi.yaml`, version `1.1.0`.
   It is the only interface of the service.
+- Version `1.1.0` removes the `post` operation on `/payments/history` and
+  declares the `query` operation. This is a correction, not an incompatible
+  change: the runtime served Payment History only on `QUERY`, so no client could
+  use the declared `post`. The platform rule that an incompatible change needs a
+  new public version (`docs/specs/contract-first-boundaries.md`) therefore does
+  not apply.
 - The service accepts only normalized fields. It never parses a Pix Payload
   and never calls the Decoding context at runtime. A client composes the
   Decoding and Payment calls at the contract boundary.
@@ -458,12 +464,33 @@ invalid, the service SHALL start a new trace. It SHALL NOT answer `400` for it.
 - **Then** they answer as the contract declares
 - **And** the bodies expose no internals
 
+#### Scenario: Not ready without the database
+
+- **Given** a service whose database does not answer
+- **When** a client sends `GET /ready`
+- **Then** the response status is `503` with the `code` `PAYMENT_NOT_READY`
+
 #### Scenario: Not ready without the consumer
 
 - **Given** a service whose database answers and whose Payment Intent consumer
   does not run
 - **When** a client sends `GET /ready`
 - **Then** the response status is `503` with the `code` `PAYMENT_NOT_READY`
+
+### Requirement: Contract parity
+
+The service SHALL publish its OpenAPI description at `GET /openapi.json`. The
+published description SHALL be equal, as data, to
+`payment-service/contracts/openapi.yaml`. The service SHALL NOT generate the
+description from code, and SHALL NOT add, remove, or change any member.
+
+#### Scenario: The published description is the contract
+
+- **Given** a running service
+- **When** a client sends `GET /openapi.json`
+- **Then** the response status is `200`
+- **And** the parsed body is equal to the parsed
+  `payment-service/contracts/openapi.yaml`
 
 ### Requirement: Financial data hygiene
 
